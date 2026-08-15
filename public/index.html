@@ -218,6 +218,63 @@ body::after{
 .lore-cat-section { display:none; animation:fadeIn .3s ease; }
 .lore-cat-section.visible { display:block; }
 
+/* ASSENTAMENTOS — CARDS COM IMAGEM */
+.settlement-group-label{
+  font-family:var(--ft); font-size:.6rem; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--gold); margin:1.4rem 0 .6rem; padding-bottom:4px;
+  border-bottom:1px solid rgba(139,101,16,.22); display:flex; align-items:center; gap:8px;
+}
+.settlement-group-label:first-child{ margin-top:0; }
+.settlement-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.9rem; margin-bottom:1rem; }
+.settlement-card{
+  background:var(--parch2); border:1px solid rgba(139,101,16,.22); border-radius:6px;
+  overflow:hidden; position:relative; transition:border-color .2s, box-shadow .2s, transform .2s;
+  display:flex; flex-direction:column;
+}
+.settlement-card:hover{ border-color:var(--gold2); box-shadow:0 6px 18px rgba(0,0,0,.18); transform:translateY(-2px); }
+.settlement-card .action-group{ top:6px; right:6px; z-index:2; }
+.settlement-media{ position:relative; width:100%; height:130px; background:var(--parch3); flex-shrink:0; }
+.settlement-media img{ width:100%; height:100%; object-fit:cover; display:block; }
+.settlement-media .settlement-noimg{
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+  font-family:var(--ft); font-size:.55rem; letter-spacing:.08em; color:var(--ink4);
+  text-transform:uppercase; background:
+    repeating-linear-gradient(45deg,var(--parch3),var(--parch3) 10px,var(--parch2) 10px,var(--parch2) 20px);
+}
+.settlement-type-badge{
+  position:absolute; left:8px; bottom:8px; font-family:var(--ft); font-size:.55rem; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--gold4); background:rgba(12,8,4,.72); border:1px solid rgba(196,150,24,.5);
+  border-radius:2px; padding:2px 8px;
+}
+.settlement-body{ padding:.7rem .9rem .8rem; flex:1; display:flex; flex-direction:column; gap:2px; }
+.settlement-name{ font-family:var(--ft); font-size:.95rem; font-weight:700; color:var(--ink); }
+.settlement-stats{ display:flex; flex-wrap:wrap; gap:2px 10px; margin-top:5px; font-size:.78rem; color:var(--ink3); font-family:var(--ft); }
+.settlement-obs{ font-size:.8rem; color:var(--ink3); margin-top:5px; line-height:1.5; font-style:italic; }
+
+/* LIGHTBOX — VISUALIZAÇÃO AMPLIADA DE IMAGENS */
+.img-zoomable{ cursor:zoom-in; transition:filter .15s; }
+.img-zoomable:hover{ filter:brightness(1.08); }
+.lightbox-overlay{
+  position:fixed; inset:0; background:rgba(6,4,2,.92); z-index:200; display:none;
+  align-items:center; justify-content:center; padding:2rem; cursor:zoom-out; animation:fadeIn .2s;
+}
+.lightbox-overlay img{
+  max-width:100%; max-height:100%; border:2px solid var(--gold2); border-radius:4px;
+  box-shadow:0 10px 50px rgba(0,0,0,.8);
+}
+.lightbox-close{
+  position:absolute; top:1.2rem; right:1.5rem; font-family:var(--ft); font-size:1.6rem;
+  color:var(--gold3); cursor:pointer; line-height:1;
+}
+
+/* PRÉVIA DE IMAGEM NOS FORMULÁRIOS (URLs) */
+.img-preview-box{
+  margin-top:6px; width:100%; height:110px; border:1px dashed rgba(139,101,16,.4); border-radius:3px;
+  overflow:hidden; display:none; align-items:center; justify-content:center; background:var(--parch3);
+}
+.img-preview-box.visible{ display:flex; }
+.img-preview-box img{ width:100%; height:100%; object-fit:cover; }
+
 /* CASAS — CARDS MELHORADOS */
 .casa-card { background:var(--parch2); border:1px solid rgba(139,101,16,.22); border-radius:5px; padding:0.9rem 1.1rem; margin-bottom:0.7rem; display:flex; align-items:center; gap:1rem; transition:border-color .2s; }
 .casa-card:hover { border-color:var(--gold2); }
@@ -357,7 +414,7 @@ body::after{
     
     <!-- Banner do Reino -->
     <div class="reino-banner">
-      <img id="dom-reino-emblema" class="reino-emblem" src="" alt="Emblema">
+      <img id="dom-reino-emblema" class="reino-emblem img-zoomable" onclick="abrirLightbox(this.src)" src="" alt="Emblema">
       <div class="reino-title-wrap">
         <h2 id="dom-reino-nome">Nome do Reino</h2>
         <p id="dom-reino-lema">"Lema do Reino"</p>
@@ -392,18 +449,18 @@ body::after{
 
       <div id="img-capital-container" style="display:none; margin-bottom:1rem;">
         <div class="section-label" style="margin-top:0;">Vista da Capital</div>
-        <img id="dom-reino-capital-img" class="img-painel" src="" alt="Capital">
+        <img id="dom-reino-capital-img" class="img-painel img-zoomable" onclick="abrirLightbox(this.src)" src="" alt="Capital">
       </div>
 
       <div class="detail-grid">
         <div class="detail-block">
           <div class="db-label">Armadura da Capital / Elite</div>
-          <img id="dom-armadura-cap-img" style="width:100%; border-radius:3px; margin-bottom:5px; display:none;">
+          <img id="dom-armadura-cap-img" class="img-zoomable" onclick="abrirLightbox(this.src)" style="width:100%; border-radius:3px; margin-bottom:5px; display:none;">
           <div class="db-value" id="dom-armadura-cap-desc" style="font-size:0.85rem;"></div>
         </div>
         <div class="detail-block">
           <div class="db-label">Armadura Geral / Guarda</div>
-          <img id="dom-armadura-geral-img" style="width:100%; border-radius:3px; margin-bottom:5px; display:none;">
+          <img id="dom-armadura-geral-img" class="img-zoomable" onclick="abrirLightbox(this.src)" style="width:100%; border-radius:3px; margin-bottom:5px; display:none;">
           <div class="db-value" id="dom-armadura-geral-desc" style="font-size:0.85rem;"></div>
         </div>
       </div>
@@ -430,7 +487,7 @@ body::after{
         <div class="section-label" style="margin:0; border:none;">Registros Geográficos</div>
         <button class="btn-crud" onclick="abrirModal('cidades', null)">+ Novo Assentamento</button>
       </div>
-      <div class="detail-grid" id="lista-cidades"></div>
+      <div id="lista-cidades"></div>
     </div>
 
     <!-- ABA: EXÉRCITO -->
@@ -504,6 +561,12 @@ body::after{
       <button class="btn-crud" id="modal-save-btn">Salvar Registros</button>
     </div>
   </div>
+</div>
+
+<!-- ================= LIGHTBOX DE IMAGENS ================= -->
+<div class="lightbox-overlay" id="lightbox-overlay" onclick="fecharLightbox()">
+  <span class="lightbox-close">&times;</span>
+  <img id="lightbox-img" src="" alt="">
 </div>
 
 <div id="toast-container"></div>
@@ -690,6 +753,16 @@ function atualizarImg(elementId, url) {
 /* ══════════════════════════════════════════════════
    RENDERIZADORES DE ABAS COM BOTÕES CRUD
 ══════════════════════════════════════════════════ */
+function abrirLightbox(url) {
+  if (!url) return;
+  document.getElementById('lightbox-img').src = url;
+  document.getElementById('lightbox-overlay').style.display = 'flex';
+}
+function fecharLightbox() {
+  document.getElementById('lightbox-overlay').style.display = 'none';
+  document.getElementById('lightbox-img').src = '';
+}
+
 function gerarAcoes(tabela, id) {
   return `
     <div class="action-group">
@@ -763,7 +836,7 @@ function cardRegistro(r, mostrarTagReino) {
     <div class="detail-block" style="margin-bottom:10px; display:flex; gap:15px; align-items:start; position:relative;">
       ${gerarAcoes('registros', r.id_registro)}
       ${r.url_imagem
-        ? `<img src="${r.url_imagem}" style="width:80px; height:80px; object-fit:cover; border:1px solid var(--gold); border-radius:3px; flex-shrink:0;">`
+        ? `<img class="img-zoomable" onclick="abrirLightbox('${String(r.url_imagem).replace(/'/g, "\\'")}')" src="${r.url_imagem}" style="width:80px; height:80px; object-fit:cover; border:1px solid var(--gold); border-radius:3px; flex-shrink:0;">`
         : ''}
       <div style="flex:1;">
         <div class="db-value registro-title" onclick="toggleDesc(this)" style="color:var(--ink); font-family:var(--ft); font-size:0.95rem; font-weight:bold; margin-bottom:2px;">
@@ -804,7 +877,7 @@ function renderizarGeografia(idReino) {
     <div class="detail-block" style="margin-bottom:10px; display:flex; gap:15px; align-items:start; position:relative;">
       ${gerarAcoes('geografia', g.id_geografia)}
       ${g.url_imagem
-        ? `<img src="${g.url_imagem}" style="width:100px; height:100px; object-fit:cover; border:1px solid var(--gold); border-radius:3px; flex-shrink:0;">`
+        ? `<img class="img-zoomable" onclick="abrirLightbox('${String(g.url_imagem).replace(/'/g, "\\'")}')" src="${g.url_imagem}" style="width:100px; height:100px; object-fit:cover; border:1px solid var(--gold); border-radius:3px; flex-shrink:0;">`
         : `<div style="width:100px; height:100px; border:1px dashed rgba(139,101,16,.3); border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:0.52rem; color:var(--ink4); text-align:center; flex-shrink:0; background:var(--parch3);">SEM<br>IMG</div>`}
       <div style="flex:1;">
         <div class="db-value" style="color:var(--ink); font-family:var(--ft); font-size:0.95rem; font-weight:bold; margin-bottom:4px;">${g.nome}</div>
@@ -820,19 +893,57 @@ function renderizarCidades(cidades) {
     container.innerHTML = '<p style="color:var(--ink3); font-style:italic;">Nenhum assentamento registrado.</p>';
     return;
   }
-  container.innerHTML = cidades.map(c => {
-    const casaGov = c.id_casa_governante ? (db.casas || []).find(h => h.id_casa == c.id_casa_governante) : null;
-    return `
-    <div class="detail-block">
+
+  // Organiza por tipo (Capital primeiro, depois ordem alfabética dos demais tipos),
+  // e dentro de cada grupo por nome — facilita achar assentamentos num reino grande.
+  const ORDEM_TIPO = ['Capital', 'Cidade', 'Porto', 'Vila', 'Aldeia', 'Forte'];
+  const grupos = {};
+  cidades.forEach(c => {
+    const tipo = (c.tipo || '').trim() || 'Outros';
+    (grupos[tipo] = grupos[tipo] || []).push(c);
+  });
+  const tiposOrdenados = Object.keys(grupos).sort((a, b) => {
+    const ia = ORDEM_TIPO.indexOf(a), ib = ORDEM_TIPO.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b, 'pt-BR');
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+  tiposOrdenados.forEach(t => grupos[t].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR')));
+
+  container.innerHTML = tiposOrdenados.map(tipo => `
+    <div class="settlement-group-label">${tipo} <span class="tag-gold">${grupos[tipo].length}</span></div>
+    <div class="settlement-grid">
+      ${grupos[tipo].map(c => cardAssentamento(c)).join('')}
+    </div>
+  `).join('');
+}
+
+function cardAssentamento(c) {
+  const casaGov = c.id_casa_governante ? (db.casas || []).find(h => h.id_casa == c.id_casa_governante) : null;
+  const media = c.url_imagem
+    ? `<img class="img-zoomable" onclick="abrirLightbox('${String(c.url_imagem).replace(/'/g, "\\'")}')" src="${c.url_imagem}" alt="${c.nome}">`
+    : `<div class="settlement-noimg">SEM IMAGEM</div>`;
+  return `
+    <div class="settlement-card">
       ${gerarAcoes('cidades', c.id_cidade)}
-      <div class="db-label">${c.tipo || 'Assentamento'}</div>
-      <div class="db-value"><strong>${c.nome}</strong></div>
-      ${casaGov ? `<div class="db-sub">🏛 Governada pela Casa ${casaGov.nome}</div>` : ''}
-      <div class="db-sub">👥 ${formatarNumero(parseInt(c.populacao)||0)} hab.</div>
-      <div class="db-sub" style="margin-top:3px;">⚔ ${formatarNumero(parseInt(c.Infantaria)||0)} inf. &nbsp;🐴 ${formatarNumero(parseInt(c.Cavalaria)||0)} cav. &nbsp;⚓ ${formatarNumero(parseInt(c.Marinha)||0)} mar.</div>
-      ${(c.navios_guerra||c.navios_patrulha) ? `<div class="db-sub" style="margin-top:2px;">⛵ ${formatarNumero(parseInt(c.navios_guerra)||0)} guerra &nbsp;🚢 ${formatarNumero(parseInt(c.navios_patrulha)||0)} patrulha</div>` : ''}
+      <div class="settlement-media">
+        ${media}
+        <div class="settlement-type-badge">${c.tipo || 'Assentamento'}</div>
+      </div>
+      <div class="settlement-body">
+        <div class="settlement-name">${c.nome}</div>
+        ${casaGov ? `<div class="db-sub">🏛 Governada pela Casa ${casaGov.nome}</div>` : ''}
+        <div class="settlement-stats">
+          <span>👥 ${formatarNumero(parseInt(c.populacao)||0)}</span>
+          <span>⚔ ${formatarNumero(parseInt(c.Infantaria)||0)}</span>
+          <span>🐴 ${formatarNumero(parseInt(c.Cavalaria)||0)}</span>
+          <span>⚓ ${formatarNumero(parseInt(c.Marinha)||0)}</span>
+          ${(c.navios_guerra||c.navios_patrulha) ? `<span>⛵ ${formatarNumero(parseInt(c.navios_guerra)||0)}</span><span>🚢 ${formatarNumero(parseInt(c.navios_patrulha)||0)}</span>` : ''}
+        </div>
+        ${c.obs ? `<div class="settlement-obs">${c.obs}</div>` : ''}
+      </div>
     </div>`;
-  }).join('');
 }
 
 function renderizarLore(idReino) {
@@ -871,7 +982,7 @@ function renderizarLore(idReino) {
       <div class="detail-block" style="margin-bottom:10px; display:flex; gap:15px; align-items:start; position:relative;">
         ${gerarAcoes('lore', l.id_lore)}
         ${l.url_imagem
-          ? `<img src="${l.url_imagem}" style="width:80px; height:80px; object-fit:cover; border:1px solid var(--gold); border-radius:3px; flex-shrink:0;">`
+          ? `<img class="img-zoomable" onclick="abrirLightbox('${String(l.url_imagem).replace(/'/g, "\\'")}')" src="${l.url_imagem}" style="width:80px; height:80px; object-fit:cover; border:1px solid var(--gold); border-radius:3px; flex-shrink:0;">`
           : `<div style="width:80px; height:80px; border:1px dashed rgba(139,101,16,.3); border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:0.52rem; color:var(--ink4); text-align:center; flex-shrink:0; background:var(--parch3);">SEM<br>IMG</div>`
         }
         <div style="flex:1;">
@@ -908,7 +1019,7 @@ function renderizarExercito(idReino) {
     <div class="detail-block" style="margin-bottom:10px; display:flex; gap:14px; align-items:start; position:relative;">
       ${gerarAcoes('exercito', u.id_exercito)}
       ${u.url_imagem
-        ? `<img src="${u.url_imagem}" style="width:75px; height:95px; object-fit:cover; border:1px solid var(--gold); border-radius:3px; flex-shrink:0;">`
+        ? `<img class="img-zoomable" onclick="abrirLightbox('${String(u.url_imagem).replace(/'/g, "\\'")}')" src="${u.url_imagem}" style="width:75px; height:95px; object-fit:cover; border:1px solid var(--gold); border-radius:3px; flex-shrink:0;">`
         : `<div style="width:75px; height:95px; border:1px dashed rgba(139,101,16,.3); border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:0.52rem; color:var(--ink4); text-align:center; flex-shrink:0; background:var(--parch3);">SEM<br>IMAGEM</div>`
       }
       <div style="flex:1; min-width:0;">
@@ -992,7 +1103,7 @@ function abrirArvoreCasa(idCasa) {
     const isMorto = f.status_vida && !['vivo','viva'].includes((f.status_vida||'').toLowerCase());
     const isFem = ['f','feminino','fem','mulher'].includes((f.sexo||'').toLowerCase());
     const avatar = f.url_imagem
-      ? `<div class="tree-avatar"><img src="${f.url_imagem}" alt=""></div>`
+      ? `<div class="tree-avatar"><img class="img-zoomable" onclick="event.stopPropagation(); abrirLightbox('${String(f.url_imagem).replace(/'/g, "\\'")}')" src="${f.url_imagem}" alt=""></div>`
       : `<div class="tree-avatar ${isFem ? 'fem' : 'masc'}">${isFem ? '♀' : '♂'}</div>`;
     return `
       <div class="tree-person-card${isMorto ? ' char-dead' : ''}">
@@ -1092,11 +1203,26 @@ function fecharModalFora(event) {
   if (event.target === document.getElementById('crud-modal')) fecharModal();
 }
 
-function criarCampo(label, id, valor = '', tipo = 'text', isArea = false) {
+function criarCampo(label, id, valor = '', tipo = 'text', isArea = false, listId = '') {
   if (isArea) {
     return `<div class="modal-form-group"><label>${label}</label><textarea id="${id}" rows="3">${valor}</textarea></div>`;
   }
-  return `<div class="modal-form-group"><label>${label}</label><input type="${tipo}" id="${id}" value="${valor}"></div>`;
+  const isImgUrl = id.includes('url_');
+  const preview = isImgUrl
+    ? `<div class="img-preview-box${valor ? ' visible' : ''}" id="${id}-preview"><img src="${valor || ''}"></div>`
+    : '';
+  const oninput = isImgUrl ? ` oninput="atualizarPreviewImg('${id}')"` : '';
+  const list = listId ? ` list="${listId}"` : '';
+  return `<div class="modal-form-group"><label>${label}</label><input type="${tipo}" id="${id}" value="${valor}"${oninput}${list}>${preview}</div>`;
+}
+
+function atualizarPreviewImg(id) {
+  const input = document.getElementById(id);
+  const box = document.getElementById(id + '-preview');
+  if (!input || !box) return;
+  const url = input.value.trim();
+  box.querySelector('img').src = url;
+  box.classList.toggle('visible', !!url);
 }
 
 function criarSelect(label, id, valor, opcoes) {
@@ -1151,8 +1277,10 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
         `<option value="${c.id_casa}" ${item.id_casa_governante == c.id_casa ? 'selected' : ''}>${c.nome}</option>`
       ).join('');
       html += criarCampo('Nome da Cidade/Forte', 'f-nome', item.nome);
-      html += criarCampo('Tipo (Capital, Forte, etc)', 'f-tipo', item.tipo);
+      html += criarCampo('Tipo (Capital, Cidade, Vila, Forte, Porto...)', 'f-tipo', item.tipo, 'text', false, 'dl-tipo-assentamento');
+      html += `<datalist id="dl-tipo-assentamento"><option value="Capital"><option value="Cidade"><option value="Vila"><option value="Forte"><option value="Porto"><option value="Aldeia"></datalist>`;
       html += `<div class="modal-form-group"><label>Casa Governante</label><select id="f-id_casa_governante" style="${selectStyle}">${optsCasaGov}</select></div>`;
+      html += criarCampo('URL da Imagem do Assentamento', 'f-url_imagem', item.url_imagem);
       html += criarCampo('População Habitante', 'f-populacao', item.populacao, 'number');
       html += criarCampo('Infantaria (soldados a pé)', 'f-Infantaria', item.Infantaria, 'number');
       html += criarCampo('Cavalaria (combatentes montados)', 'f-Cavalaria', item.Cavalaria, 'number');
