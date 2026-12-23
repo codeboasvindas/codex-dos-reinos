@@ -33,7 +33,7 @@ def coroa(g):
     for x,y in((310,24),(400,31),(490,24)):o+=f(pol([(x,y-10),(x+13,y),(x,y+10),(x-13,y)]),g,3)
     return o
 def brasao(campo,corpo,lema,coroado=None,topo=''):
-    fs=min(43,585/(len(lema)*.405))
+    fs=min(43,585/(max(1,len(lema))*.405))
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {-120 if coroado else 20} 800 {1170 if coroado else 1030}"><defs><clipPath id="c"><path d="{S}"/></clipPath>
 <style>/*F*/</style><pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.5H7" stroke="#fff" stroke-opacity=".1" stroke-width="1.6"/></pattern><path id="t" d="M100 946Q400 990 700 946"/></defs>
 <path d="{S}" fill="{K}" stroke="{K}" stroke-width="34" stroke-linejoin="round"/><path d="{S}" fill="none" stroke="{OU}" stroke-width="20" stroke-linejoin="round"/>
