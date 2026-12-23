@@ -26,7 +26,7 @@ def espiral():
     o+=l('M'+'L'.join('%.1f %.1f'%q(i*tm/160) for i in range(161)),K,8)
     p,r=q(tm),q(tm-math.tau)
     return o+f(f'M{p[0]:.1f} {p[1]:.1f}Q{(p[0]+r[0])/2+46:.1f} {(p[1]+r[1])/2+20:.1f} {r[0]:.1f} {r[1]:.1f}Q{(p[0]+r[0])/2-30:.1f} {(p[1]+r[1])/2+30:.1f} {p[0]:.1f} {p[1]:.1f}Z','#c9705a',7)
-H(130,'#5a4a78','<g transform="translate(-118 -194) scale(1.36)">'+espiral()+'</g>'+l('M130 760H300M350 760H560M220 300H380',PR,13)+l('M600 330q30 10 34 44M610 280q64 14 70 92',OS,11),'Na névoa, ouvir vale mais que ver.')
+H(130,'#5a4a78','<g transform="translate(-118 -194) scale(1.36)">'+espiral()+'</g>'+l('M130 760H300M350 760H560',PR,13)+l('M600 330q30 10 34 44M610 280q64 14 70 92',OS,11),'Na névoa, ouvir vale mais que ver.')
 rod=lambda x,y,s:g(x,y,s,f'<circle r="150" fill="none" stroke="{K}" stroke-width="52"/><circle r="150" fill="none" stroke="{MD}" stroke-width="38"/>'+''.join(g(0,0,1,f('M-10 -134H10V-30H-10Z',MD),r) for r in range(0,360,45))+circ(0,0,38,MD,6)+circ(0,0,15,OU,4))
 H(131,'#c9b27a',lanca(44,400,520,1.02)+lanca(-44,400,520,1.02)+rod(400,540,1.0)+onda(640,22,'#0f8090',28)+onda(690,22,OS,22)+onda(736,22,'#0f6370',200),'Quem guarda o vau, guarda o reino.')
 N={76:'Casa de Sírius',77:'Algar',78:'Serral',79:'Velane',122:'Torvane',130:'Bruden',131:'Cosman'}
