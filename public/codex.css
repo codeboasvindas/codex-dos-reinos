@@ -200,6 +200,15 @@ select,.modal-box input,.modal-box textarea{background:#f4f6ee;border:1px solid 
 .lema{font:italic 1.12rem/1.4 var(--titulo)}
 .casa .info{color:var(--tinta2);line-height:1.4}
 .casa-topo{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:end;margin:.6rem 0 1.4rem}
+.brasao-casa{display:block;height:auto}
+.casa .brasao-casa{float:left;width:6.6rem;margin:.1rem 1.1rem .5rem 0}
+.casa .casa .brasao-casa{width:5.2rem;margin-right:.9rem}
+.casa .casa{clear:left}
+.casa::after{content:"";display:block;clear:both}
+.brasao-casa.mini{float:right;width:4rem;margin:.6rem 0 .3rem .8rem}
+.brasao-casa.grande{width:11rem}
+#dom-casa-brasao:empty{display:none}
+.casa-topo-texto{flex:1 1 16rem}
 .casa-topo h2{font-size:clamp(2.1rem,4vw,3rem)}
 .casa-topo .lema{font-size:1.35rem}
 .casa-topo-botoes{display:flex;gap:.6rem}

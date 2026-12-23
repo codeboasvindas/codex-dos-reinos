@@ -13,6 +13,7 @@ const slug = (s) => semAcento(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '
 const porNome = (a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR');
 const plural = (n, um, varios) => `${formatarNumero(n)} ${n === 1 ? um : varios}`;
 const nomeCasa = (c) => /^casa /i.test(c.nome || '') ? c.nome : 'Casa ' + c.nome;
+const brasao = (c, cls = '') => c.url_brasao ? `<img class="brasao-casa ${cls}" loading="lazy" src="${esc(c.url_brasao)}" alt="Brasão da ${esc(nomeCasa(c))}">` : '';
 const vazio = (t) => `<p class="vazio">${t}</p>`;
 
 // Cores tiradas do escudo de cada reino. Reino novo recebe uma da reserva.
@@ -418,7 +419,7 @@ function povoado(c) {
   const linhas = [['Habitantes', c.populacao], ['Infantaria', c.Infantaria], ['Cavalaria', c.Cavalaria], ['Marinha', c.Marinha], ['Navios de guerra', c.navios_guerra], ['Navios de patrulha', c.navios_patrulha]].filter((l) => num(l[1]));
   return `<article class="povoado${c.url_imagem ? '' : ' sem'}" id="cidade-${esc(c.id_cidade)}">
     ${c.url_imagem ? `<img loading="lazy" src="${esc(c.url_imagem)}" alt="Vista de ${esc(c.nome)}" onclick="abrirLightbox(this.src)">` : ''}
-    <div><h3>${esc(c.nome)}</h3>
+    <div>${casa ? brasao(casa, 'mini') : ''}<h3>${esc(c.nome)}</h3>
     <p class="gov">${esc(c.tipo || 'Assentamento')}${casa ? ` sob a <a href="${link(acharReino(casa.id_reino) || acharReino(c.id_reino), 'casas', casa.id_casa)}">${esc(nomeCasa(casa))}</a>` : ''}</p>
     ${texto ? `<p class="obs">${esc(texto)}</p>` : ''}
     <dl class="numeros">${linhas.map((l) => `<dt>${l[0]}</dt><dd>${formatarNumero(num(l[1]))}</dd>`).join('')}</dl>
@@ -464,7 +465,7 @@ function renderizarCasas(reino) {
     if (feitas.has(c.id_casa)) return '';
     feitas.add(c.id_casa);
     const n = membros[c.id_casa] || 0;
-    return `<div class="casa"><a href="${link(reino, 'casas', c.id_casa)}"><h3>${esc(nomeCasa(c))}</h3></a>${c.lema ? `<p class="lema">${esc(c.lema)}</p>` : ''}<p class="info">${esc([c.status, n ? plural(n, 'membro', 'membros') : 'sem membros registrados'].filter(Boolean).join(', '))}</p>${acoes('casas', c.id_casa)}${casas.filter((v) => v.id_suserano == c.id_casa).sort(ordem).map(bloco).join('')}</div>`;
+    return `<div class="casa"><a class="casa-link" href="${link(reino, 'casas', c.id_casa)}">${brasao(c)}<h3>${esc(nomeCasa(c))}</h3></a>${c.lema ? `<p class="lema">${esc(c.lema)}</p>` : ''}<p class="info">${esc([c.status, n ? plural(n, 'membro', 'membros') : 'sem membros registrados'].filter(Boolean).join(', '))}</p>${acoes('casas', c.id_casa)}${casas.filter((v) => v.id_suserano == c.id_casa).sort(ordem).map(bloco).join('')}</div>`;
   };
   const raizes = casas.filter((c) => !c.id_suserano || !ids.has(String(c.id_suserano))).sort(ordem);
   const html = raizes.map(bloco).join('') + casas.map(bloco).join('');
@@ -480,6 +481,7 @@ function abrirArvoreCasa(idCasa) {
   $('voltar-casas').href = link(acharReino(currentReinoId), 'casas');
   $('dom-casa-nome').innerText = nomeCasa(casa);
   $('dom-casa-lema').innerText = casa.lema || '';
+  $('dom-casa-brasao').innerHTML = brasao(casa, 'grande');
   const suserana = casa.id_suserano && db.casas.find((c) => c.id_casa == casa.id_suserano);
   $('dom-casa-status').innerText = [casa.status, suserana && 'vassala da ' + nomeCasa(suserana)].filter(Boolean).join(', ');
   $('btn-edit-casa').onclick = () => abrirModal('casas', casa.id_casa);
@@ -739,6 +741,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarCampo('Status (Ex: Real, Vassalo)', 'f-status', item.status);
       html += criarCampo('Lema', 'f-lema', item.lema);
       html += `<div class="modal-form-group"><label>Casa Suserana (deixe vazio se for casa principal)</label><select id="f-id_suserano">${optsSuserana}</select></div>`;
+      html += criarCampo('URL do Brasão', 'f-url_brasao', item.url_brasao);
       break;
     }
 
