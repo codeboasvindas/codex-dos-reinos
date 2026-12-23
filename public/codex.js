@@ -12,8 +12,9 @@ const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036
 const slug = (s) => semAcento(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const porNome = (a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR');
 const plural = (n, um, varios) => `${formatarNumero(n)} ${n === 1 ? um : varios}`;
-const nomeCasa = (c) => /^casa /i.test(c.nome || '') ? c.nome : 'Casa ' + c.nome;
-const brasao = (c, cls = '') => c.url_brasao ? `<img class="brasao-casa ${cls}" loading="lazy" src="${esc(c.url_brasao)}" alt="Brasão da ${esc(nomeCasa(c))}">` : '';
+const nomeCasa = (c) => /^(casa|clã|ordem|chefia|alta) /i.test(c.nome || '') ? c.nome : 'Casa ' + c.nome;
+const artigo = (c) => /^clã /i.test(c.nome || '') ? 'o' : 'a';
+const brasao = (c, cls = '') => c.url_brasao ? `<img class="brasao-casa ${cls}" loading="lazy" src="${esc(c.url_brasao)}" alt="Brasão d${artigo(c)} ${esc(nomeCasa(c))}">` : '';
 const vazio = (t) => `<p class="vazio">${t}</p>`;
 
 // Cores tiradas do escudo de cada reino. Reino novo recebe uma da reserva.
@@ -420,7 +421,7 @@ function povoado(c) {
   return `<article class="povoado${c.url_imagem ? '' : ' sem'}" id="cidade-${esc(c.id_cidade)}">
     ${c.url_imagem ? `<img loading="lazy" src="${esc(c.url_imagem)}" alt="Vista de ${esc(c.nome)}" onclick="abrirLightbox(this.src)">` : ''}
     <div>${casa ? brasao(casa, 'mini') : ''}<h3>${esc(c.nome)}</h3>
-    <p class="gov">${esc(c.tipo || 'Assentamento')}${casa ? ` sob a <a href="${link(acharReino(casa.id_reino) || acharReino(c.id_reino), 'casas', casa.id_casa)}">${esc(nomeCasa(casa))}</a>` : ''}</p>
+    <p class="gov">${esc(c.tipo || 'Assentamento')}${casa ? ` sob ${artigo(casa)} <a href="${link(acharReino(casa.id_reino) || acharReino(c.id_reino), 'casas', casa.id_casa)}">${esc(nomeCasa(casa))}</a>` : ''}</p>
     ${texto ? `<p class="obs">${esc(texto)}</p>` : ''}
     <dl class="numeros">${linhas.map((l) => `<dt>${l[0]}</dt><dd>${formatarNumero(num(l[1]))}</dd>`).join('')}</dl>
     ${vilas.length ? `<details class="vilas"><summary>${plural(vilas.length, 'vila ao redor', 'vilas ao redor')}</summary><ul>${vilas.map((v) => `<li><div>${esc(v.nome)}<small>${esc(v.familia)}</small></div>${v.populacao ? `<span>${formatarNumero(v.populacao)} hab.<small>${[plural(v.Infantaria, 'soldado', 'soldados'), v.Marinha && plural(v.Marinha, 'marinheiro', 'marinheiros')].filter(Boolean).join(', ')}</small></span>` : ''}</li>`).join('')}</ul></details>` : ''}
@@ -483,7 +484,7 @@ function abrirArvoreCasa(idCasa) {
   $('dom-casa-lema').innerText = casa.lema || '';
   $('dom-casa-brasao').innerHTML = brasao(casa, 'grande');
   const suserana = casa.id_suserano && db.casas.find((c) => c.id_casa == casa.id_suserano);
-  $('dom-casa-status').innerText = [casa.status, suserana && 'vassala da ' + nomeCasa(suserana)].filter(Boolean).join(', ');
+  $('dom-casa-status').innerText = [casa.status, suserana && `vassala d${artigo(suserana)} ` + nomeCasa(suserana)].filter(Boolean).join(', ');
   $('btn-edit-casa').onclick = () => abrirModal('casas', casa.id_casa);
 
   const personagens = (db.personagens || []).filter((p) => p.id_casa == idCasa);
