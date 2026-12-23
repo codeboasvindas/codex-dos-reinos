@@ -60,6 +60,23 @@ body:not(.editando) .so-edicao{display:none!important}
 .cid{fill:transparent;stroke:transparent;stroke-width:7;cursor:pointer}
 .cid:hover,.cid.marcado{stroke:#fff;fill:rgba(255,255,255,.2)}
 .cid.marcado{stroke:var(--sangue);stroke-width:10}
+.lugar{cursor:pointer}.lugar[hidden]{display:none}
+.lugar .ponto{stroke:#fff}
+.lugar .alvo{fill:transparent}
+.lugar:hover .ponto,.lugar.marcado .ponto{stroke:#000;stroke-width:calc(1px*8)}
+.legenda-lugares{background:#000;color:var(--osso);display:flex;flex-wrap:wrap;gap:.2rem .35rem;align-items:center;justify-content:center;padding:.55rem 1rem}
+.legenda-lugares:empty{display:none}
+.legenda-lugares span{font:italic 1.1rem var(--titulo);margin-right:.5rem}
+.legenda-lugares button{background:none;border:0;color:inherit;display:inline-flex;align-items:center;gap:.45rem;padding:.35rem .55rem;font-size:1rem}
+.legenda-lugares button:hover{background:#2b312c}
+.legenda-lugares i{width:.75rem;height:.75rem;border-radius:50%;border:1.5px solid #fff}
+.legenda-lugares button[aria-pressed=false]{color:#8d958a;text-decoration:line-through}
+.legenda-lugares button[aria-pressed=false] i{opacity:.35}
+.legenda-lugares .todos{text-decoration:underline;text-underline-offset:3px}
+.geografia section{margin-bottom:2.2rem}.geografia h2{break-after:avoid;margin-bottom:.8rem}
+.geografia section>.verbete:first-of-type{break-before:avoid}
+.bolinha{display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.4em;border:2px solid var(--tinta,#222)}
+.verbete button.link{background:none;border:0;padding:0;margin-top:.35rem;color:var(--rio);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .atlas-controles{position:absolute;right:1rem;top:1rem;display:flex;gap:2px}
 .atlas-controles button{background:#000;color:var(--osso);border:0;height:2.6rem;min-width:2.6rem;font-size:1.05rem}
 .atlas-controles .largo{padding:0 .8rem;white-space:nowrap}

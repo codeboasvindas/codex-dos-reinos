@@ -128,9 +128,14 @@ function montarInicio() {
   renderizarRegistrosGlobais();
 }
 
+/* Lugares da geografia: tipo, cor do ponto e ordem na legenda */
+const TIPOS_LUGAR = { 'Rio': ['Rios', '#2f8fd0'], 'Lago': ['Lagos', '#8fd6ea'], 'Costa': ['Costas e mares', '#1d3f73'], 'Floresta': ['Florestas', '#1f6b35'], 'Planície': ['Planícies', '#e8c04a'], 'Jardim': ['Jardins', '#d9558f'], 'Montanha': ['Montanhas', '#8a6248'], 'Caverna': ['Cavernas', '#1a1614'], 'Marco': ['Marcos e caminhos', '#c0401f'] };
+const tipoLugar = (g) => TIPOS_LUGAR[(g.tipo || '').trim()] ? g.tipo.trim() : 'Marco';
+const noMapa = (g) => num(g.mapa_x) > 0 && num(g.mapa_y) > 0;
+
 /* ── Atlas: arrastar, aproximar, escolher território ou cidade ── */
 const atlas = {
-  x: 0, y: 0, k: 0.2, L: 6616, A: 3958, foco: null, ponteiros: new Map(),
+  x: 0, y: 0, k: 0.2, L: 6616, A: 3958, foco: null, ponteiros: new Map(), ocultos: new Set(),
   montar() {
     const cid = (db.cidades || []);
     const terrs = reinos().filter((r) => geo.territorios[r.nome]).map((r) => `<path class="terr" data-reino="${esc(r.id_reino)}" style="--c:${corDo(r)}" d="${geo.territorios[r.nome].d}"/>`).join('');
@@ -138,7 +143,10 @@ const atlas = {
       const [x, y, t] = geo.cidades[c.nome];
       return `<circle class="cid" data-cidade="${esc(c.id_cidade)}" cx="${x}" cy="${y}" r="${t === 'C' ? 62 : 40}"><title>${esc(c.nome)}</title></circle>`;
     }).join('');
-    $('atlas-svg').innerHTML = terrs + pontos;
+    const lugares = (db.geografia || []).filter(noMapa);
+    $('atlas-svg').innerHTML = terrs + pontos + lugares.map((g) => `<g class="lugar" data-lugar="${esc(g.id_geografia)}" data-tipo="${tipoLugar(g)}" transform="translate(${num(g.mapa_x)} ${num(g.mapa_y)})"><title>${esc(g.nome)}</title><circle class="alvo"/><circle class="ponto" style="fill:${TIPOS_LUGAR[tipoLugar(g)][1]}"/></g>`).join('');
+    $('legenda-lugares').innerHTML = lugares.length ? `<span>Lugares no mapa</span>${Object.keys(TIPOS_LUGAR).filter((t) => lugares.some((g) => tipoLugar(g) === t)).map((t) => `<button aria-pressed="${!this.ocultos.has(t)}" onclick="atlas.alternarTipo('${t}', this)"><i style="background:${TIPOS_LUGAR[t][1]}"></i>${TIPOS_LUGAR[t][0]}</button>`).join('')}<button class="todos" onclick="atlas.alternarTodos()">${this.ocultos.size ? 'Mostrar todos' : 'Esconder todos'}</button>` : '';
+    this.filtrar(); this.raioK = 0;
     if (this.pronto) return;
     this.pronto = true;
     const el = $('atlas');
@@ -193,6 +201,13 @@ const atlas = {
     this.x = Math.min(0, Math.max(w - this.L * this.k, this.x));
     this.y = Math.min(0, Math.max(h - this.A * this.k, this.y));
     $('atlas-plano').style.transform = `translate(${this.x}px,${this.y}px) scale(${this.k})`;
+    // os pontos ficam pequenos na tela em qualquer aproximação
+    if (this.raioK !== this.k) {
+      this.raioK = this.k;
+      const r = (w < 600 ? 1.9 : 2.5) + Math.min(3.2, this.k * 4);
+      document.querySelectorAll('.lugar .ponto').forEach((c) => { c.setAttribute('r', r / this.k); c.setAttribute('stroke-width', (this.k < 0.3 ? 0.9 : 1.4) / this.k); });
+      document.querySelectorAll('.lugar .alvo').forEach((c) => c.setAttribute('r', Math.min(34, 13 / this.k)));
+    }
     // a versão em resolução total só é baixada quando alguém se aproxima
     if (!this.nitido && this.k * devicePixelRatio > 0.44) {
       this.nitido = true;
@@ -228,7 +243,9 @@ const atlas = {
   },
   escolher(alvo) {
     if (!alvo?.closest?.('#atlas-svg,#atlas-img')) return;
-    if (alvo.dataset.cidade) this.fichaCidade(alvo.dataset.cidade);
+    const lugar = alvo.closest('[data-lugar]');
+    if (lugar) this.fichaLugar(lugar.dataset.lugar);
+    else if (alvo.dataset.cidade) this.fichaCidade(alvo.dataset.cidade);
     else if (alvo.dataset.reino) this.fichaReino(alvo.dataset.reino);
     else this.limpar();
   },
@@ -246,6 +263,36 @@ const atlas = {
     document.querySelector(`.cid[data-cidade="${CSS.escape(id)}"]`)?.classList.add('marcado');
     document.querySelector(`.terr[data-reino="${CSS.escape(r.id_reino)}"]`)?.classList.add('marcado');
     this.ficha(c.url_imagem, '', c.nome, [`${c.tipo || 'Assentamento'} de ${r.nome}, ${plural(num(c.populacao), 'habitante', 'habitantes')}`], link(r, 'assentamentos', 'cidade-' + c.id_cidade), 'Ler sobre ' + c.nome);
+  },
+  filtrar() { document.querySelectorAll('.lugar').forEach((l) => l.toggleAttribute('hidden', this.ocultos.has(l.dataset.tipo))); },
+  alternarTipo(t, b) {
+    this.ocultos.has(t) ? this.ocultos.delete(t) : this.ocultos.add(t);
+    b.setAttribute('aria-pressed', !this.ocultos.has(t));
+    document.querySelector('#legenda-lugares .todos').innerText = this.ocultos.size ? 'Mostrar todos' : 'Esconder todos';
+    this.filtrar();
+  },
+  alternarTodos() {
+    this.ocultos = new Set(this.ocultos.size ? [] : Object.keys(TIPOS_LUGAR));
+    document.querySelectorAll('#legenda-lugares button:not(.todos)').forEach((b) => b.setAttribute('aria-pressed', !this.ocultos.size));
+    document.querySelector('#legenda-lugares .todos').innerText = this.ocultos.size ? 'Mostrar todos' : 'Esconder todos';
+    this.filtrar();
+  },
+  fichaLugar(id) {
+    const g = (db.geografia || []).find((q) => q.id_geografia == id), r = g && acharReino(g.id_reino);
+    if (!r) return;
+    this.limpar();
+    document.querySelector(`.lugar[data-lugar="${CSS.escape(id)}"]`)?.classList.add('marcado');
+    const resumo = (String(g.descricao || '').match(/^.*?[.!?](?=\s|$)/s) || [''])[0];
+    this.ficha(g.url_imagem, '', g.nome, [`${tipoLugar(g)} de ${r.nome}`, resumo], link(r, 'geografia', 'lugar-' + g.id_geografia), 'Ler a descrição');
+  },
+  verLugar(id) {
+    const g = db.geografia.find((q) => q.id_geografia == id);
+    if (!g || !noMapa(g)) return;
+    if (this.ocultos.has(tipoLugar(g))) { this.ocultos.delete(tipoLugar(g)); this.montar(); }
+    const x = num(g.mapa_x), y = num(g.mapa_y);
+    this.foco = [x - 700, y - 420, x + 700, y + 420];
+    location.hash = '#/';
+    requestAnimationFrame(() => setTimeout(() => { window.scrollTo(0, 0); this.fichaLugar(id); }, 0));
   },
   ficha(img, classe, titulo, linhas, href, botao) {
     $('atlas-ficha').innerHTML = `${img ? `<img class="fig ${classe}" src="${esc(img)}" alt="">` : '<i></i>'}<div class="corpo"><button class="fechar" onclick="atlas.limpar()" aria-label="Fechar">×</button><h2>${esc(titulo)}</h2>${linhas.filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join('')}<a class="btn claro" href="${href}">${esc(botao)}</a></div>`;
@@ -285,7 +332,7 @@ function montarBusca() {
     const c = casas.get(String(p.id_casa)), r = c && acharReino(c.id_reino);
     if (r) add(p.nome, [p.titulo, r.nome].filter(Boolean).join(', '), link(r, 'casas', c.id_casa, p.id_personagem), 3);
   });
-  (db.geografia || []).forEach((g) => { const r = acharReino(g.id_reino); if (r) add(g.nome, `Geografia de ${r.nome}`, link(r, 'geografia', 'lugar-' + g.id_geografia), 2); });
+  (db.geografia || []).forEach((g) => { const r = acharReino(g.id_reino); if (r) add(g.nome, `${tipoLugar(g)} de ${r.nome}`, link(r, 'geografia', 'lugar-' + g.id_geografia), 2); });
   (db.lore || []).forEach((l) => { const r = acharReino(l.id_reino); if (r) add(l.nome, `${l.categoria}, ${r.nome}`, link(r, 'enciclopedia', 'verbete-' + l.id_lore), 2); });
 }
 (function () {
@@ -430,7 +477,7 @@ function povoado(c) {
 }
 
 /* Exército, geografia e enciclopédia */
-const verbete = (idHtml, tabela, id, nome, quem, texto, img) => `<article class="verbete" id="${idHtml}">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(nome)}" onclick="abrirLightbox(this.src)">` : ''}<h3>${esc(nome)}</h3>${quem ? `<p class="quem">${esc(quem)}</p>` : ''}<p>${esc(texto)}</p>${acoes(tabela, id)}</article>`;
+const verbete = (idHtml, tabela, id, nome, quem, texto, img, extra = '') => `<article class="verbete" id="${idHtml}">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(nome)}" onclick="abrirLightbox(this.src)">` : ''}<h3>${esc(nome)}</h3>${quem ? `<p class="quem">${esc(quem)}</p>` : ''}<p>${esc(texto)}</p>${extra}${acoes(tabela, id)}</article>`;
 
 function renderizarExercito(idReino) {
   const l = (db.exercito || []).filter((e) => e.id_reino == idReino);
@@ -438,8 +485,9 @@ function renderizarExercito(idReino) {
   $('lista-exercito').innerHTML = l.length ? ramos.filter((r) => l.some((u) => u.ramo === r)).map((r) => `<div class="grupo"><h2>${esc(r)}</h2><div class="verbetes">${l.filter((u) => u.ramo === r).map((u) => verbete('unidade-' + esc(u.id_exercito), 'exercito', u.id_exercito, u.nome || 'Unidade sem nome', [u.comandante && 'Comando de ' + u.comandante, u.efetivo && u.efetivo + ' soldados'].filter(Boolean).join(', '), u.descricao, u.url_imagem)).join('')}</div></div>`).join('') : vazio('Nenhuma unidade militar registrada.');
 }
 function renderizarGeografia(idReino) {
+  const ordem = Object.keys(TIPOS_LUGAR);
   const l = (db.geografia || []).filter((g) => g.id_reino == idReino);
-  $('lista-geografia').innerHTML = l.length ? `<div class="verbetes">${l.map((g) => verbete('lugar-' + esc(g.id_geografia), 'geografia', g.id_geografia, g.nome, '', g.descricao, g.url_imagem)).join('')}</div>` : vazio('Nenhum lugar registrado.');
+  $('lista-geografia').innerHTML = l.length ? '<div class="verbetes geografia">' + ordem.map((t) => [t, l.filter((g) => tipoLugar(g) === t).sort(porNome)]).filter((x) => x[1].length).map(([t, x]) => `<section><h2><i class="bolinha" style="background:${TIPOS_LUGAR[t][1]}"></i>${TIPOS_LUGAR[t][0]}</h2>${x.map((g) => verbete('lugar-' + esc(g.id_geografia), 'geografia', g.id_geografia, g.nome, '', g.descricao, g.url_imagem, noMapa(g) ? `<button class="link" onclick="atlas.verLugar('${esc(g.id_geografia)}')">Ver no mapa</button>` : '')).join('')}</section>`).join('') + '</div>' : vazio('Nenhum lugar registrado.');
 }
 function renderizarLore(idReino) {
   const l = (db.lore || []).filter((x) => x.id_reino == idReino);
@@ -713,7 +761,10 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       break;
 
     case 'geografia':
-      html += criarCampo('Nome do Acidente Geográfico', 'f-nome', item.nome);
+      html += criarCampo('Nome do lugar', 'f-nome', item.nome);
+      html += criarSelect('Tipo', 'f-tipo', tipoLugar(item), Object.keys(TIPOS_LUGAR));
+      html += criarCampo('Posição no mapa, da esquerda para a direita (0 a 6616)', 'f-mapa_x', item.mapa_x, 'number');
+      html += criarCampo('Posição no mapa, de cima para baixo (0 a 3958)', 'f-mapa_y', item.mapa_y, 'number');
       html += criarCampo('Descrição', 'f-descricao', item.descricao, 'text', true);
       html += criarCampo('URL da Imagem', 'f-url_imagem', item.url_imagem);
       break;

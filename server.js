@@ -34,7 +34,7 @@ const TABLE_SCHEMAS = {
   Conflitos: ['id_conflito', 'id_reino', 'nome', 'descricao', 'escopo', 'id_reino_2', 'subtitulo', 'data_periodo'],
   Exercito: ['id_exercito', 'id_reino', 'ramo', 'nome', 'efetivo', 'comandante', 'descricao', 'url_imagem'],
   Registros: ['id_registro', 'id_reino', 'titulo', 'data_periodo', 'descricao', 'url_imagem'],
-  Geografia: ['id_geografia', 'id_reino', 'nome', 'descricao', 'url_imagem'],
+  Geografia: ['id_geografia', 'id_reino', 'nome', 'descricao', 'url_imagem', 'tipo', 'mapa_x', 'mapa_y'],
 };
 
 const ALLOWED_TABLES = Object.keys(TABLE_SCHEMAS);
