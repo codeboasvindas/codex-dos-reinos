@@ -573,76 +573,91 @@ function abrirArvoreCasa(idCasa) {
   $('dom-casa-status').innerText = [casa.status, suserana && `vassala d${artigo(suserana)} ` + nomeCasa(suserana)].filter(Boolean).join(', ');
   $('btn-edit-casa').onclick = () => abrirModal('casas', casa.id_casa);
 
-  const personagens = (db.personagens || []).filter((p) => p.id_casa == idCasa);
-  const renderCard = (f) => `<button class="membro${morto(f) ? ' morto' : ''}" onclick="abrirPessoa('${esc(f.id_personagem)}')">${f.url_imagem ? `<img src="${esc(f.url_imagem)}" alt="">` : ''}<b>${esc(f.nome)}</b>${f.titulo ? `<span>${esc(f.titulo)}</span>` : ''}${morto(f) || f.idade ? `<span>${esc(morto(f) ? f.status_vida : f.idade + ' anos')}</span>` : ''}</button>`;
-
-  // Busca o cônjuge nos dois sentidos: tanto pelo próprio id_conjuge quanto
-  // pelo registro do parceiro que aponta de volta para esta pessoa (o cadastro
-  // costuma registrar o vínculo apenas do lado da esposa, por ex.).
-  function getConjuge(f) {
-    if (f.id_conjuge) {
-      const direto = personagens.find(p => p.id_personagem == f.id_conjuge);
-      if (direto) return direto;
-    }
-    return personagens.find(p => p.id_conjuge && String(p.id_conjuge) === String(f.id_personagem)) || null;
-  }
-
-  // Decide qual dos dois parceiros é a "âncora" (o membro de sangue da casa,
-  // que carrega a linhagem) — o outro é desenhado ao lado dele, nunca como raiz própria.
-  function ehAncora(p, parceiro) {
-    const temFilhos = (pessoa) => personagens.some(x => x.id_pai == pessoa.id_personagem);
-    const pTemFilhos = temFilhos(p), parceiroTemFilhos = temFilhos(parceiro);
-    if (pTemFilhos !== parceiroTemFilhos) return pTemFilhos;
-
-    const temPaiNaCasa = (pessoa) => pessoa.id_pai && personagens.some(x => x.id_personagem == pessoa.id_pai);
-    const pTemPai = temPaiNaCasa(p), parceiroTemPai = temPaiNaCasa(parceiro);
-    if (pTemPai !== parceiroTemPai) return pTemPai;
-
-    if (!!p.id_conjuge !== !!parceiro.id_conjuge) return !p.id_conjuge;
-    return Number(p.id_personagem) < Number(parceiro.id_personagem);
-  }
-
-  // Renderiza a pessoa junto do cônjuge, lado a lado, como um casal conectado
-  function renderCouple(f) {
-    const conjuge = getConjuge(f);
-    if (!conjuge) return renderCard(f);
-    return `<div class="tree-couple">${renderCard(f)}<div class="tree-couple-link"></div>${renderCard(conjuge)}</div>`;
-  }
-
-  function renderFamily(f) {
-    const filhos = personagens.filter(p => p.id_pai == f.id_personagem);
-    let html = `<div class="tree-family">${renderCouple(f)}`;
-    if (filhos.length > 0) {
-      html += `<div class="tree-vconn"></div><div class="tree-children">`;
-      filhos.forEach(filho => {
-        html += `<div class="tree-child-wrap">${renderFamily(filho)}</div>`;
-      });
-      html += `</div>`;
-    }
-    html += `</div>`;
-    return html;
-  }
-
-  // Um cônjuge que casou na casa (sem ser a âncora) não deve virar uma raiz
-  // isolada — ele já é desenhado ao lado do parceiro por renderCouple().
-  const excluidosPorConjuge = new Set();
-  personagens.forEach(p => {
-    const parceiro = getConjuge(p);
-    if (!parceiro) return;
-    if (!ehAncora(p, parceiro)) excluidosPorConjuge.add(String(p.id_personagem));
-  });
-
-  const roots = personagens.filter(p => {
-    const temPaiNaCasa = p.id_pai && personagens.some(pp => pp.id_personagem == p.id_pai);
-    if (temPaiNaCasa) return false;
-    if (excluidosPorConjuge.has(String(p.id_personagem))) return false;
-    return true;
-  });
-  $('dom-arvore').innerHTML = roots.length
-    ? `<div class="gen-tree-root" tabindex="0" aria-label="Árvore genealógica"><div class="tree-roots">${roots.map((r) => renderFamily(r)).join('')}</div></div>`
-    : vazio('Nenhum membro registrado nesta casa.');
-  arrastarParaRolar(document.querySelector('.gen-tree-root'));
+  desenharArvore(casa);
 }
+
+/* Árvore genealógica: segue os laços de pai/mãe e casamento mesmo quando o parente é de outra casa */
+function desenharArvore(casa) {
+  const todos = db.personagens || [], porId = new Map(todos.map((p) => [String(p.id_personagem), p]));
+  const daCasa = (p) => p.id_casa == casa.id_casa, membros = todos.filter(daCasa);
+  const pai = (p) => porId.get(String(p.id_pai || ''));
+  // O casamento costuma estar anotado só em um dos dois
+  const conjuge = (p) => porId.get(String(p.id_conjuge || '')) || todos.find((x) => x.id_conjuge && x.id_conjuge == p.id_personagem);
+  const filhosDe = (p) => { const c = conjuge(p); return todos.filter((x) => x.id_pai && (x.id_pai == p.id_personagem || (c && x.id_pai == c.id_personagem))).sort((x, y) => num(y.idade) - num(x.idade)); };
+
+  // Sobe até o ancestral mais antigo; quem entrou por casamento segue a linhagem do cônjuge
+  const topo = (p) => {
+    const vistos = new Set();
+    for (let atual = p; ;) {
+      if (vistos.has(atual)) return atual;
+      vistos.add(atual);
+      const c = conjuge(atual), a = pai(atual), b = c && pai(c);
+      if (a && daCasa(a)) atual = a;
+      else if (b && daCasa(b)) atual = c;
+      else if (a && daCasa(atual) && !(c && daCasa(c) && !b && filhosDe(atual).some((f) => f.id_pai == c.id_personagem))) return a;
+      else if (b && daCasa(c)) return b;
+      else if (c && daCasa(c) && (!daCasa(atual) || (!a && !filhosDe(atual).some((f) => f.id_pai == atual.id_personagem) && (filhosDe(atual).length || atual.id_conjuge)))) return c;
+      else return atual;
+    }
+  };
+
+  const feitos = new Set();
+  const cartao = (f) => {
+    feitos.add(String(f.id_personagem));
+    const outra = !daCasa(f) && (db.casas || []).find((c) => c.id_casa == f.id_casa);
+    return `<button class="membro${morto(f) ? ' morto' : ''}${outra ? ' de-fora' : ''}" data-pessoa="${esc(f.id_personagem)}" onclick="abrirPessoa('${esc(f.id_personagem)}')">${f.url_imagem ? `<img src="${esc(f.url_imagem)}" alt="">` : ''}<b>${esc(f.nome)}</b>${f.titulo ? `<span>${esc(f.titulo)}</span>` : ''}${morto(f) || f.idade ? `<span>${esc(morto(f) ? f.status_vida : f.idade + ' anos')}</span>` : ''}${outra ? `<span class="outra-casa">${esc(nomeCasa(outra))}</span>` : ''}</button>`;
+  };
+  const familia = (f) => {
+    const c = conjuge(f), par = c && !feitos.has(String(c.id_personagem)) ? c : null;
+    const casal = `<div class="tree-couple">${cartao(f)}${par ? `<div class="tree-couple-link"></div>${cartao(par)}` : ''}</div>`;
+    // De um ancestral de outra casa, só interessa o ramo que chega até aqui
+    const filhos = filhosDe(f).filter((x) => !feitos.has(String(x.id_personagem)) && (daCasa(f) || (par && daCasa(par)) || daCasa(x) || !membros.some((m) => m.id_pai == f.id_personagem)));
+    return `<div class="tree-family">${casal}${filhos.length ? `<div class="tree-children">${filhos.map(familia).join('')}</div>` : ''}</div>`;
+  };
+
+  const arvores = [], soltos = [];
+  [...new Set(membros.map(topo))].forEach((r) => {
+    if (feitos.has(String(r.id_personagem))) return;
+    (conjuge(r) || filhosDe(r).length ? arvores : soltos).push(r);
+  });
+  const desenho = arvores.map((r) => feitos.has(String(r.id_personagem)) ? '' : familia(r)).join('');
+  const resto = membros.filter((m) => !feitos.has(String(m.id_personagem)));
+  $('dom-arvore').innerHTML = membros.length
+    ? (desenho ? `<div class="gen-tree-root" tabindex="0" aria-label="Árvore genealógica"><div class="tree-roots"><svg class="tree-linhas" aria-hidden="true"></svg>${desenho}</div></div>` : '') +
+      (resto.length ? `<div class="sem-laco"><h3>${desenho ? 'Ligados à casa, sem laço de sangue' : 'Membros'}</h3><div>${resto.map(cartao).join('')}</div></div>` : '')
+    : vazio('Nenhum membro registrado nesta casa.');
+  const quadro = document.querySelector('.gen-tree-root');
+  if (!quadro) return;
+  arrastarParaRolar(quadro);
+  ligarArvore();
+  quadro.scrollLeft = (quadro.scrollWidth - quadro.clientWidth) / 2;
+}
+
+/* As linhas saem do casal (ou do pai sozinho) e chegam à pessoa que é filha, nunca ao cônjuge dela */
+function ligarArvore() {
+  const raiz = document.querySelector('.tree-roots');
+  if (!raiz || !raiz.offsetWidth) return;
+  raiz.style.zoom = 1;
+  const o = raiz.getBoundingClientRect(), linhas = [];
+  raiz.querySelectorAll('.tree-children').forEach((filhos) => {
+    const casal = filhos.previousElementSibling, elo = casal.querySelector('.tree-couple-link');
+    const c = (elo || casal.querySelector('.membro')).getBoundingClientRect();
+    const x = Math.round(c.left + c.width / 2 - o.left) + .5, y0 = elo ? c.top + 2 - o.top : c.bottom - o.top;
+    const topos = [...filhos.children].map((f) => { const r = f.querySelector('.membro').getBoundingClientRect(); return [Math.round(r.left + r.width / 2 - o.left) + .5, r.top - o.top]; });
+    const meio = Math.round(topos[0][1] - 20) + .5;
+    linhas.push(`M${x} ${y0}V${meio}`);
+    topos.forEach(([fx, fy]) => linhas.push(`M${x} ${meio}H${fx}V${fy}`));
+  });
+  const svg = raiz.querySelector('.tree-linhas');
+  svg.setAttribute('width', raiz.offsetWidth); svg.setAttribute('height', raiz.offsetHeight);
+  svg.innerHTML = `<path d="${linhas.join('')}"/>`;
+  // Árvore larga encolhe para caber na tela, sem passar do ponto em que ainda se lê
+  const quadro = raiz.parentElement, margem = getComputedStyle(quadro);
+  const cabe = quadro.clientWidth - parseFloat(margem.paddingLeft) - parseFloat(margem.paddingRight);
+  if (raiz.offsetWidth > cabe) raiz.style.zoom = Math.max(.68, cabe / raiz.offsetWidth);
+}
+window.addEventListener('resize', ligarArvore);
+document.fonts?.ready.then(ligarArvore);
 
 function morto(f) { return !!f.status_vida && !['vivo', 'viva'].includes(f.status_vida.trim().toLowerCase()); }
 
@@ -662,8 +677,9 @@ function abrirPessoa(id) {
   const conjuge = nome(p.id_conjuge) || db.personagens.find((x) => x.id_conjuge && x.id_conjuge == p.id_personagem)?.nome;
   const f = semAcento(p.sexo).startsWith('f');
   const filhos = db.personagens.filter((x) => x.id_pai == p.id_personagem).map((x) => x.nome);
+  const irmaos = p.id_pai ? db.personagens.filter((x) => x.id_pai == p.id_pai && x !== p).map((x) => x.nome) : [];
   const fatos = [p.titulo, casa && nomeCasa(casa), p.idade && p.idade + ' anos', morto(p) && p.status_vida].filter(Boolean).join(', ');
-  const lacos = [nome(p.id_pai) && `${f ? 'Filha' : 'Filho'} de ${nome(p.id_pai)}`, conjuge && `${f ? 'casada' : 'casado'} com ${conjuge}`, filhos.length && `${f ? 'mãe' : 'pai'} de ${filhos.join(', ')}`].filter(Boolean).join('; ');
+  const lacos = [nome(p.id_pai) && `${f ? 'Filha' : 'Filho'} de ${nome(p.id_pai)}`, irmaos.length && `${f ? 'irmã' : 'irmão'} de ${irmaos.join(', ')}`, conjuge && `${f ? 'casada' : 'casado'} com ${conjuge}`, filhos.length && `${f ? 'mãe' : 'pai'} de ${filhos.join(', ')}`].filter(Boolean).join('; ');
   $('pessoa-corpo').innerHTML = `<button class="fechar" onclick="$('pessoa').close()">Fechar</button>${p.url_imagem ? `<img src="${esc(p.url_imagem)}" alt="Retrato de ${esc(p.nome)}">` : ''}<h2>${esc(p.nome)}</h2><p>${esc(fatos)}</p>${lacos ? `<p>${esc(lacos[0].toUpperCase() + lacos.slice(1))}.</p>` : ''}${p.patente && p.comando ? `<p>${esc(p.patente)}. Comanda ${esc(p.comando)}.</p>` : ''}${p.descricao_fisica ? `<p>${esc(p.descricao_fisica)}</p>` : ''}${p.notas ? `<p>${esc(p.notas)}</p>` : ''}<div class="acoes so-edicao"><button onclick="$('pessoa').close();abrirModal('personagens','${esc(p.id_personagem)}')">Editar</button><button onclick="$('pessoa').close();excluirRegistro('personagens','${esc(p.id_personagem)}')">Excluir</button></div>`;
   if (!$('pessoa').open) $('pessoa').showModal();
 }
@@ -865,7 +881,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
 
     case 'personagens': {
       const casaAtual = currentCasaId || item.id_casa;
-      const membros = (db.personagens || []).filter(p => p.id_casa == casaAtual && p.id_personagem != idRegistro);
+      const membros = (db.personagens || []).filter(p => p.id_personagem != idRegistro && (p.id_casa == casaAtual || p.id_personagem == item.id_pai || p.id_personagem == item.id_conjuge));
       const optsSelect = (campo) => '<option value="">— Nenhum —</option>' + membros.map(p =>
         `<option value="${p.id_personagem}" ${item[campo] == p.id_personagem ? 'selected' : ''}>${esc(p.nome)}</option>`
       ).join('');
