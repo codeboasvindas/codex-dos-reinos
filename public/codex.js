@@ -389,7 +389,7 @@ function carregarReino(r) {
   const campo = num(r.populacao_rural), pop = soma('populacao') + campo, area = num(r.area_km2);
   const inf = soma('Infantaria'), cav = soma('Cavalaria'), mar = soma('Marinha'), mil = inf + cav + mar;
   // Efetivos são a tropa permanente, contada à parte de quem pode ser convocado
-  const efetivos = ['infantaria', 'cavalaria', 'marinha'].map((k) => num(r['efetivo_' + k])), efe = efetivos.reduce((s, n) => s + n, 0);
+  const efetivos = ['infantaria', 'cavalaria', 'marinha'].map((k) => soma('efetivo_' + k)), efe = efetivos.reduce((s, n) => s + n, 0);
   const porCento = (n, total) => (n / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
   const tropa = (total, rotulo, ramos) => `<div><div class="n">${formatarNumero(total)}</div>${rotulo}
       ${total ? `<div class="barra" aria-hidden="true">${ramos.map((n) => `<i style="flex:${n}"></i>`).join('')}</div>` : ''}
@@ -397,7 +397,7 @@ function carregarReino(r) {
   $('censo').innerHTML = `
     <div><div class="n">${formatarNumero(pop)}</div>habitantes${campo ? `<br>${formatarNumero(campo)} no campo` : ''}${area ? `<br>em ${formatarNumero(area)} km²` : ''}</div>
     <div class="tropas">
-      ${efe ? tropa(efe, `efetivos, soldados de carreira${pop ? `, ${porCento(efe, pop)} do reino` : ''}`, efetivos) : '<p class="so-edicao">Efetivos ainda não registrados. Preencha em Editar reino.</p>'}
+      ${efe ? tropa(efe, `efetivos, soldados de carreira${pop ? `, ${porCento(efe, pop)} do reino` : ''}`, efetivos) : '<p class="so-edicao">Efetivos ainda não registrados. Preencha em cada assentamento.</p>'}
       ${tropa(mil, `podem ser convocados${pop ? `, ${porCento(mil, pop)} do reino` : ''}`, [inf, cav, mar])}
     </div>
     <div><div class="n">${formatarNumero(soma('navios_guerra') + soma('navios_patrulha'))}</div>navios, ${formatarNumero(soma('navios_guerra'))} de guerra e ${formatarNumero(soma('navios_patrulha'))} de patrulha</div>`;
@@ -471,14 +471,17 @@ function renderizarCidades(cidades) {
 function povoado(c) {
   const casa = c.id_casa_governante && (db.casas || []).find((h) => h.id_casa == c.id_casa_governante);
   const { texto, vilas } = lerObs(c.obs);
-  const linhas = [['Habitantes', c.populacao], ['Infantaria', c.Infantaria], ['Cavalaria', c.Cavalaria], ['Marinha', c.Marinha], ['Navios de guerra', c.navios_guerra], ['Navios de patrulha', c.navios_patrulha]].filter((l) => num(l[1]));
+  const linhas = [['Habitantes', c.populacao], ['Navios de guerra', c.navios_guerra], ['Navios de patrulha', c.navios_patrulha]].filter((l) => num(l[1]));
+  const ramos = ['Infantaria', 'Cavalaria', 'Marinha'].map((k) => [k, num(c['efetivo_' + k.toLowerCase()]), num(c[k])]).filter((l) => l[1] || l[2]);
+  const tropas = ramos.length ? `<table class="tropas-cidade"><thead><tr><th scope="col">Tropas</th><th scope="col">Efetivos</th><th scope="col">Convocáveis</th></tr></thead><tbody>${ramos.map((l) => `<tr><th scope="row">${l[0]}</th><td>${formatarNumero(l[1])}</td><td>${formatarNumero(l[2])}</td></tr>`).join('')}</tbody></table>` : '';
   return `<article class="povoado${c.url_imagem ? '' : ' sem'}" id="cidade-${esc(c.id_cidade)}">
     ${c.url_imagem ? `<img loading="lazy" src="${esc(c.url_imagem)}" alt="Vista de ${esc(c.nome)}" onclick="abrirLightbox(this.src)">` : ''}
     <div>${casa ? brasao(casa, 'mini') : ''}<h3>${esc(c.nome)}</h3>
     <p class="gov">${esc(c.tipo || 'Assentamento')}${casa ? ` sob ${artigo(casa)} <a href="${link(acharReino(casa.id_reino) || acharReino(c.id_reino), 'casas', casa.id_casa)}">${esc(nomeCasa(casa))}</a>` : ''}</p>
     ${texto ? `<p class="obs">${esc(texto)}</p>` : ''}
     <dl class="numeros">${linhas.map((l) => `<dt>${l[0]}</dt><dd>${formatarNumero(num(l[1]))}</dd>`).join('')}</dl>
-    ${vilas.length ? `<details class="vilas"><summary>${plural(vilas.length, 'vila ao redor', 'vilas ao redor')}</summary><ul>${vilas.map((v) => `<li><div>${esc(v.nome)}<small>${esc(v.familia)}</small></div>${v.populacao ? `<span>${formatarNumero(v.populacao)} hab.<small>${[plural(v.Infantaria, 'soldado', 'soldados'), v.Marinha && plural(v.Marinha, 'marinheiro', 'marinheiros')].filter(Boolean).join(', ')}</small></span>` : ''}</li>`).join('')}</ul></details>` : ''}
+    ${tropas}
+    ${vilas.length ? `<details class="vilas"><summary>${plural(vilas.length, 'vila ao redor', 'vilas ao redor')}</summary><ul>${vilas.map((v) => `<li><div>${esc(v.nome)}<small>${esc(v.familia)}</small></div>${v.populacao ? `<span>${formatarNumero(v.populacao)} hab.<small>${plural(v.Infantaria + v.Marinha, 'convocável', 'convocáveis')}${v.Marinha ? `, ${formatarNumero(v.Marinha)} no mar` : ''}</small></span>` : ''}</li>`).join('')}</ul></details>` : ''}
     ${geo.cidades[c.nome] ? `<button class="link" onclick="atlas.verCidade('${esc(c.id_cidade)}')">Ver no mapa</button>` : ''}
     ${acoes('cidades', c.id_cidade)}</div></article>`;
 }
@@ -707,9 +710,6 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarCampo('Lema', 'f-lema', item.lema);
       html += criarCampo('Área em km²', 'f-area_km2', item.area_km2, 'number');
       html += criarCampo('População do campo (fora das cidades e vilas)', 'f-populacao_rural', item.populacao_rural, 'number');
-      html += criarCampo('Efetivo de carreira: infantaria', 'f-efetivo_infantaria', item.efetivo_infantaria, 'number');
-      html += criarCampo('Efetivo de carreira: cavalaria', 'f-efetivo_cavalaria', item.efetivo_cavalaria, 'number');
-      html += criarCampo('Efetivo de carreira: marinha', 'f-efetivo_marinha', item.efetivo_marinha, 'number');
       html += criarCampo('URL do Emblema', 'f-url_emblema', item.url_emblema);
       html += criarCampo('URL Imagem da Capital', 'f-url_img_capital', item.url_img_capital);
       html += criarCampo('URL Armadura Capital', 'f-url_armadura_cap', item.url_armadura_cap);
@@ -729,9 +729,12 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += `<div class="modal-form-group"><label>Casa Governante</label><select id="f-id_casa_governante">${optsCasaGov}</select></div>`;
       html += criarCampo('URL da Imagem do Assentamento', 'f-url_imagem', item.url_imagem);
       html += criarCampo('População Habitante', 'f-populacao', item.populacao, 'number');
-      html += criarCampo('Infantaria (soldados a pé)', 'f-Infantaria', item.Infantaria, 'number');
-      html += criarCampo('Cavalaria (combatentes montados)', 'f-Cavalaria', item.Cavalaria, 'number');
-      html += criarCampo('Marinha (marinheiros)', 'f-Marinha', item.Marinha, 'number');
+      html += criarCampo('Efetivos (soldados de carreira): infantaria', 'f-efetivo_infantaria', item.efetivo_infantaria, 'number');
+      html += criarCampo('Efetivos (soldados de carreira): cavalaria', 'f-efetivo_cavalaria', item.efetivo_cavalaria, 'number');
+      html += criarCampo('Efetivos (soldados de carreira): marinha', 'f-efetivo_marinha', item.efetivo_marinha, 'number');
+      html += criarCampo('Podem ser convocados: infantaria', 'f-Infantaria', item.Infantaria, 'number');
+      html += criarCampo('Podem ser convocados: cavalaria', 'f-Cavalaria', item.Cavalaria, 'number');
+      html += criarCampo('Podem ser convocados: marinha', 'f-Marinha', item.Marinha, 'number');
       html += criarCampo('Navios de Guerra', 'f-navios_guerra', item.navios_guerra, 'number');
       html += criarCampo('Navios de Patrulha', 'f-navios_patrulha', item.navios_patrulha, 'number');
       html += criarCampo('Observações', 'f-obs', item.obs, 'text', true);

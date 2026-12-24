@@ -180,6 +180,10 @@ select,.modal-box input,.modal-box textarea{background:#f4f6ee;border:1px solid 
 .numeros{display:grid;grid-template-columns:1fr auto;gap:0 1rem;margin-top:.7rem;line-height:1.5}
 .numeros dt,.numeros dd{border-bottom:1px solid var(--linha);padding:.12rem 0}
 .numeros dd{text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.tropas-cidade{width:100%;border-collapse:collapse;margin-top:.6rem;line-height:1.5}
+.tropas-cidade th,.tropas-cidade td{border-bottom:1px solid var(--linha);padding:.12rem 0 .12rem .8rem;text-align:right;font-weight:400;font-variant-numeric:lining-nums tabular-nums}
+.tropas-cidade th:first-child{text-align:left;padding-left:0}
+.tropas-cidade thead th{font-style:italic}
 .vilas{margin-top:.6rem}
 .vilas summary,.povoado button.link{cursor:pointer;color:var(--rio)}
 .vilas li{display:flex;justify-content:space-between;gap:1rem;line-height:1.3;padding:.35rem 0;border-bottom:1px solid var(--linha)}
@@ -192,7 +196,7 @@ select,.modal-box input,.modal-box textarea{background:#f4f6ee;border:1px solid 
 .capital .povoado h3{font-size:2.4rem;margin-top:0}
 .capital .povoado.sem{grid-template-columns:1fr}
 .capital .povoado.sem>div{columns:2 20rem;column-gap:3.4rem}
-.capital .numeros,.vilas li{break-inside:avoid}
+.capital .numeros,.tropas-cidade,.vilas li{break-inside:avoid}
 .achado{animation:achado 2.2s ease-out}
 @keyframes achado{0%,45%{box-shadow:0 0 0 8px #e3bd55;background:#f1dfa6}100%{box-shadow:0 0 0 8px transparent}}
 
