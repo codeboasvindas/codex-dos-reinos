@@ -505,10 +505,22 @@ function povoado(c) {
 /* Exército, geografia e enciclopédia */
 const verbete = (idHtml, tabela, id, nome, quem, texto, img, extra = '') => `<article class="verbete" id="${idHtml}">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(nome)}" onclick="abrirLightbox(this.src)">` : ''}<h3>${esc(nome)}</h3>${quem ? `<p class="quem">${esc(quem)}</p>` : ''}<p>${esc(texto)}</p>${extra}${acoes(tabela, id)}</article>`;
 
+/* Alto comando: personagens com patente de general ou almirante */
+function altoComando(idReino) {
+  const casas = new Map((db.casas || []).map((c) => [String(c.id_casa), c]));
+  const l = (db.personagens || []).filter((p) => p.patente && !morto(p) && (casas.get(String(p.id_casa))?.id_reino || p.id_reino) == idReino)
+    .sort((a, b) => /mor$/.test(b.patente) - /mor$/.test(a.patente) || porNome(a, b));
+  const quadro = (prefixo, titulo) => {
+    const x = l.filter((p) => p.patente.startsWith(prefixo));
+    return x.length ? `<div class="grupo"><h2>${titulo}</h2><ul class="comando">${x.map((p) => { const c = casas.get(String(p.id_casa)); return `<li>${c ? brasao(c, 'mini') : ''}<button class="link" onclick="abrirPessoa('${esc(p.id_personagem)}')">${esc(p.nome)}</button><small>${esc([p.patente, c && nomeCasa(c)].filter(Boolean).join(', '))}</small>${p.comando ? `<p>Comanda ${esc(p.comando)}.</p>` : ''}</li>`; }).join('')}</ul></div>` : '';
+  };
+  return quadro('General', 'Generais') + quadro('Almirante', 'Almirantes');
+}
 function renderizarExercito(idReino) {
   const l = (db.exercito || []).filter((e) => e.id_reino == idReino);
   const ramos = [...new Set(['Infantaria', 'Cavalaria', ...l.map((e) => e.ramo).filter(Boolean)])];
-  $('lista-exercito').innerHTML = l.length ? ramos.filter((r) => l.some((u) => u.ramo === r)).map((r) => `<div class="grupo"><h2>${esc(r)}</h2><div class="verbetes">${l.filter((u) => u.ramo === r).map((u) => verbete('unidade-' + esc(u.id_exercito), 'exercito', u.id_exercito, u.nome || 'Unidade sem nome', [u.comandante && 'Comando de ' + u.comandante, u.efetivo && u.efetivo + ' soldados'].filter(Boolean).join(', '), u.descricao, u.url_imagem)).join('')}</div></div>`).join('') : vazio('Nenhuma unidade militar registrada.');
+  const comando = altoComando(idReino);
+  $('lista-exercito').innerHTML = comando + (l.length ? ramos.filter((r) => l.some((u) => u.ramo === r)).map((r) => `<div class="grupo"><h2>${esc(r)}</h2><div class="verbetes">${l.filter((u) => u.ramo === r).map((u) => verbete('unidade-' + esc(u.id_exercito), 'exercito', u.id_exercito, u.nome || 'Unidade sem nome', [u.comandante && 'Comando de ' + u.comandante, u.efetivo && u.efetivo + ' soldados'].filter(Boolean).join(', '), u.descricao, u.url_imagem)).join('')}</div></div>`).join('') : comando ? '' : vazio('Nenhuma unidade militar registrada.'));
 }
 function renderizarGeografia(idReino) {
   const ordem = Object.keys(TIPOS_LUGAR);
@@ -652,7 +664,7 @@ function abrirPessoa(id) {
   const filhos = db.personagens.filter((x) => x.id_pai == p.id_personagem).map((x) => x.nome);
   const fatos = [p.titulo, casa && nomeCasa(casa), p.idade && p.idade + ' anos', morto(p) && p.status_vida].filter(Boolean).join(', ');
   const lacos = [nome(p.id_pai) && `${f ? 'Filha' : 'Filho'} de ${nome(p.id_pai)}`, conjuge && `${f ? 'casada' : 'casado'} com ${conjuge}`, filhos.length && `${f ? 'mãe' : 'pai'} de ${filhos.join(', ')}`].filter(Boolean).join('; ');
-  $('pessoa-corpo').innerHTML = `<button class="fechar" onclick="$('pessoa').close()">Fechar</button>${p.url_imagem ? `<img src="${esc(p.url_imagem)}" alt="Retrato de ${esc(p.nome)}">` : ''}<h2>${esc(p.nome)}</h2><p>${esc(fatos)}</p>${lacos ? `<p>${esc(lacos[0].toUpperCase() + lacos.slice(1))}.</p>` : ''}${p.descricao_fisica ? `<p>${esc(p.descricao_fisica)}</p>` : ''}${p.notas ? `<p>${esc(p.notas)}</p>` : ''}<div class="acoes so-edicao"><button onclick="$('pessoa').close();abrirModal('personagens','${esc(p.id_personagem)}')">Editar</button><button onclick="$('pessoa').close();excluirRegistro('personagens','${esc(p.id_personagem)}')">Excluir</button></div>`;
+  $('pessoa-corpo').innerHTML = `<button class="fechar" onclick="$('pessoa').close()">Fechar</button>${p.url_imagem ? `<img src="${esc(p.url_imagem)}" alt="Retrato de ${esc(p.nome)}">` : ''}<h2>${esc(p.nome)}</h2><p>${esc(fatos)}</p>${lacos ? `<p>${esc(lacos[0].toUpperCase() + lacos.slice(1))}.</p>` : ''}${p.patente && p.comando ? `<p>${esc(p.patente)}. Comanda ${esc(p.comando)}.</p>` : ''}${p.descricao_fisica ? `<p>${esc(p.descricao_fisica)}</p>` : ''}${p.notas ? `<p>${esc(p.notas)}</p>` : ''}<div class="acoes so-edicao"><button onclick="$('pessoa').close();abrirModal('personagens','${esc(p.id_personagem)}')">Editar</button><button onclick="$('pessoa').close();excluirRegistro('personagens','${esc(p.id_personagem)}')">Excluir</button></div>`;
   if (!$('pessoa').open) $('pessoa').showModal();
 }
 
@@ -860,6 +872,8 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarSelect('Sexo', 'f-sexo', item.sexo || 'M', ['M', 'F']);
       html += criarCampo('Nome', 'f-nome', item.nome);
       html += criarCampo('Título / Posto', 'f-titulo', item.titulo);
+      html += criarSelect('Patente militar', 'f-patente', item.patente || '', ['', 'General-mor', 'General', 'Almirante-mor', 'Almirante']);
+      html += criarCampo('Comanda (a frota do norte, a guarda da capital...)', 'f-comando', item.comando);
       html += criarCampo('Idade', 'f-idade', item.idade, 'number');
       html += criarCampo('Status de Vida (Vivo, Viva, Falecido, Falecida)', 'f-status_vida', item.status_vida);
       html += `<div class="modal-form-group"><label>Pai / Mãe (membro desta casa)</label><select id="f-id_pai">${optsSelect('id_pai')}</select></div>`;
