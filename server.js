@@ -3,7 +3,6 @@ const express = require('express');
 const cors = require('cors');
 const { google } = require('googleapis');
 const path = require('path');
-const crypto = require('crypto');
 
 const app = express();
 app.use(cors());
@@ -39,49 +38,9 @@ const TABLE_SCHEMAS = {
   Cronologia: ['id_evento', 'id_reino', 'ano', 'data_texto', 'titulo', 'descricao'],
   Relacoes: ['id_relacao', 'id_reino_1', 'id_reino_2', 'tipo', 'nome', 'descricao'],
   Vida: ['id_vida', 'categoria', 'nome', 'descricao', 'url_imagem'],
-  Segredos: ['id_segredo', 'id_reino', 'titulo', 'descricao'],
 };
 
 const ALLOWED_TABLES = Object.keys(TABLE_SCHEMAS);
-// Só saem do servidor com a senha de edição, nunca na carga pública
-const TABELAS_SECRETAS = ['Segredos'];
-
-// ─── Senha de edição ───────────────────────────────────────────────────────
-// Fica na aba "Config" da planilha (linha senha_edicao), que não é uma tabela
-// da API e por isso nunca é enviada ao navegador. Não escreva a senha aqui:
-// o repositório é público.
-const MAX_ERROS = 10;
-const BLOQUEIO_MS = 15 * 60 * 1000;
-const resumo = (v) => crypto.createHash('sha256').update(String(v)).digest();
-
-async function exigirSenha(req, res, next) {
-  try {
-    const r = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: "'Config'!A1:B4" });
-    const config = Object.fromEntries((r.data.values || []).map(([k, v]) => [k, v || '']));
-    if (!config.senha_edicao) return res.status(503).json({ error: 'A senha de edição não está configurada na planilha.' });
-    if (Date.now() < Number(config.bloqueado_ate || 0)) return res.status(429).json({ error: 'Muitas senhas erradas. Tente de novo em alguns minutos.' });
-
-    const erros = Number(config.erros_seguidos || 0);
-    const anotar = (n, ate) => sheets.spreadsheets.values.update({
-      spreadsheetId: SPREADSHEET_ID,
-      range: "'Config'!A3:B4",
-      valueInputOption: 'RAW',
-      requestBody: { values: [['erros_seguidos', String(n)], ['bloqueado_ate', String(ate)]] },
-    });
-    const senha = req.get('x-senha') || '';
-    if (!senha) return res.status(401).json({ error: 'É preciso a senha de edição.' });
-    if (!crypto.timingSafeEqual(resumo(senha), resumo(config.senha_edicao))) {
-      const bloquear = erros + 1 >= MAX_ERROS;
-      await anotar(bloquear ? 0 : erros + 1, bloquear ? Date.now() + BLOQUEIO_MS : 0);
-      return res.status(401).json({ error: 'Senha incorreta.' });
-    }
-    if (erros) await anotar(0, 0);
-    next();
-  } catch (e) {
-    console.error(e);
-    res.status(503).json({ error: 'Não foi possível conferir a senha agora.' });
-  }
-}
 
 // ─── Core Helpers ──────────────────────────────────────────────────────────
 
@@ -179,21 +138,16 @@ function checkTable(req, res, next) {
   const realName = ALLOWED_TABLES.find(t => t.toLowerCase() === table.toLowerCase());
   if (!realName) return res.status(400).json({ error: 'Tabela não permitida ou inexistente.' });
   req.tableName = realName;
-  if (req.method !== 'GET' || TABELAS_SECRETAS.includes(realName)) return exigirSenha(req, res, next);
   next();
 }
 
 // ─── Rotas da API ──────────────────────────────────────────────────────────
 
-// Confere a senha ao ligar o modo de edição
-app.post('/api/entrar', exigirSenha, (req, res) => res.json({ ok: true }));
-
 // 1. CARGA INICIAL (Puxa o banco inteiro de uma vez para o frontend)
 app.get('/api/db', async (req, res) => {
   try {
     await ensureAllSheets();
-    const publicas = ALLOWED_TABLES.filter((t) => !TABELAS_SECRETAS.includes(t));
-    const ranges = publicas.map(t => `'${t}'!A:Z`);
+    const ranges = ALLOWED_TABLES.map(t => `'${t}'!A:Z`);
     const response = await sheets.spreadsheets.values.batchGet({
       spreadsheetId: SPREADSHEET_ID,
       ranges
@@ -201,7 +155,7 @@ app.get('/api/db', async (req, res) => {
 
     const db = {};
     response.data.valueRanges.forEach((sheetData, index) => {
-      const tableName = publicas[index];
+      const tableName = ALLOWED_TABLES[index];
       const rows = sheetData.values || [];
       if (rows.length > 0) {
         const headers = rows[0];

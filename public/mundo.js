@@ -1,13 +1,12 @@
-/* Páginas do continente inteiro: linha do tempo, relações, fé, vida e segredos */
+/* Páginas do continente inteiro: linha do tempo, relações, fé e vida diária */
 const PAGINAS = {
   cronologia: ['Linha do tempo', renderizarCronologia],
   relacoes: ['Relações entre os reinos', renderizarRelacoes],
   fe: ['A fé no continente', renderizarFe],
-  vida: ['A vida no continente', renderizarVida],
-  segredos: ['Segredos', renderizarSegredos]
+  vida: ['A vida no continente', renderizarVida]
 };
-const ROTULOS = { cronologia: 'Linha do tempo', relacoes: 'Relações', fe: 'Fé', vida: 'Vida diária', segredos: 'Segredos' };
-$('mundo-nav').innerHTML = Object.keys(PAGINAS).map((p) => `<a href="#/${p}" data-pagina="${p}"${p === 'segredos' ? ' class="so-edicao"' : ''}>${ROTULOS[p]}</a>`).join('');
+const ROTULOS = { cronologia: 'Linha do tempo', relacoes: 'Relações', fe: 'Fé', vida: 'Vida diária' };
+$('mundo-nav').innerHTML = Object.keys(PAGINAS).map((p) => `<a href="#/${p}" data-pagina="${p}">${ROTULOS[p]}</a>`).join('');
 
 function abrirPagina(pagina, item) {
   $('mundo-titulo').innerText = PAGINAS[pagina][0];
@@ -93,36 +92,3 @@ function renderizarVida() {
   $('mundo-corpo').innerHTML = `<p class="intro">O que vale em quase todo lugar. O que cada reino tem de seu está na enciclopédia dele.</p>${botaoNovo('vida', 'Novo verbete')}` +
     (cats.map((c) => `<section class="grupo"><h2>${esc(c)}</h2><div class="verbetes">${l.filter((v) => (v.categoria || 'Outros') === c).map((v) => verbete('vida-' + esc(v.id_vida), 'vida', v.id_vida, v.nome, '', v.descricao, v.url_imagem)).join('')}</div></section>`).join('') || vazio('Nada registrado ainda.'));
 }
-
-/* Segredos: vêm de uma rota à parte, que só responde com a senha */
-async function renderizarSegredos() {
-  const corpo = $('mundo-corpo');
-  if (!lerSenha()) { corpo.innerHTML = '<p class="intro">Esta página só abre com a senha de edição.</p><button class="btn" onclick="alternarEdicao(true)">Entrar</button>'; return; }
-  corpo.innerHTML = '<p>Abrindo…</p>';
-  try {
-    const l = await apiFetch('/api/segredos');
-    db.segredos = l;
-    if (!location.hash.startsWith('#/segredos')) return;
-    corpo.innerHTML = `<p class="intro">Só aparece com a senha. Nada daqui vai para as outras páginas nem para a busca.</p>${botaoNovo('segredos', 'Novo segredo')}<div class="verbetes">${l.map((s) => `<article class="verbete"><h3>${esc(s.titulo)}</h3>${etiquetaReino(s.id_reino)}<p>${esc(s.descricao)}</p>${acoes('segredos', s.id_segredo)}</article>`).join('')}</div>`;
-  } catch (e) {
-    corpo.innerHTML = `<p class="intro">${esc(e.message)}</p><button class="btn" onclick="alternarEdicao(true)">Entrar</button>`;
-  }
-}
-
-/* Entrada com senha */
-$('form-senha').onsubmit = async (ev) => {
-  ev.preventDefault();
-  $('btn-senha').disabled = true;
-  $('erro-senha').innerText = '';
-  guardarSenha($('campo-senha').value);
-  try {
-    await apiFetch('/api/entrar', { method: 'POST' });
-    $('campo-senha').value = '';
-    $('dialogo-senha').close();
-    alternarEdicao(true);
-  } catch (e) {
-    guardarSenha('');
-    $('erro-senha').innerText = e.message;
-    $('campo-senha').select();
-  } finally { $('btn-senha').disabled = false; }
-};

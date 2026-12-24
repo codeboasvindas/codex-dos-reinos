@@ -35,15 +35,9 @@ function mostrarToast(msg, tipo = 'ok') {
   setTimeout(() => t.remove(), 4500);
 }
 
-// A senha vale enquanto a aba estiver aberta; quem confere é sempre o servidor
-const lerSenha = () => { try { return sessionStorage.getItem('senha') || ''; } catch { return ''; } };
-const guardarSenha = (v) => { try { v ? sessionStorage.setItem('senha', v) : sessionStorage.removeItem('senha'); } catch {} };
-
 async function apiFetch(url, opcoes = {}) {
-  const senha = lerSenha();
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json', ...(senha && { 'x-senha': senha }) }, ...opcoes });
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opcoes });
   const data = await res.json();
-  if (res.status === 401) { guardarSenha(''); alternarEdicao(false); }
   if (!res.ok) throw new Error(data.error || 'O servidor não respondeu como esperado.');
   return data;
 }
@@ -381,14 +375,12 @@ function montarBusca() {
 
 /* ── Modo de edição ── */
 function alternarEdicao(v = !document.body.classList.contains('editando')) {
-  if (v && !lerSenha()) { $('erro-senha').innerText = ''; if (!$('dialogo-senha').open) $('dialogo-senha').showModal(); return; }
-  const antes = document.body.classList.contains('editando');
   document.body.classList.toggle('editando', v);
   $('btn-edicao').setAttribute('aria-pressed', v);
   $('btn-edicao').innerText = v ? 'Parar de editar' : 'Editar códice';
-  if (antes !== v && location.hash.startsWith('#/segredos')) v ? navegar() : (location.hash = '#/');
+  try { localStorage.setItem('editando', v ? '1' : ''); } catch {}
 }
-if (lerSenha()) alternarEdicao(true);
+try { if (localStorage.getItem('editando')) alternarEdicao(true); } catch {}
 const acoes = (tabela, id) => `<div class="acoes so-edicao"><button onclick="abrirModal('${tabela}','${esc(id)}')">Editar</button><button onclick="excluirRegistro('${tabela}','${esc(id)}')">Excluir</button></div>`;
 
 /* ── Reino ── */
@@ -717,7 +709,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       reinos: 'id_reino', cidades: 'id_cidade', casas: 'id_casa',
       personagens: 'id_personagem', lore: 'id_lore', conflitos: 'id_conflito',
       exercito: 'id_exercito', registros: 'id_registro', geografia: 'id_geografia',
-      cronologia: 'id_evento', relacoes: 'id_relacao', vida: 'id_vida', segredos: 'id_segredo'
+      cronologia: 'id_evento', relacoes: 'id_relacao', vida: 'id_vida'
     };
     const idField = idMap[tabela] || ('id_' + tabela.slice(0, -1));
     item = (db[tabela] || []).find(d => d[idField] == idRegistro) || {};
@@ -750,12 +742,6 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarCampo('Nome', 'f-nome', item.nome);
       html += criarCampo('Descrição', 'f-descricao', item.descricao, 'text', true);
       html += criarCampo('URL da Imagem', 'f-url_imagem', item.url_imagem);
-      break;
-
-    case 'segredos':
-      html += criarCampo('Título', 'f-titulo', item.titulo);
-      html += campoReino('Reino', 'id_reino', 'Todo o continente');
-      html += criarCampo('O segredo', 'f-descricao', item.descricao, 'text', true);
       break;
 
     case 'reinos':
@@ -890,7 +876,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
     btnSalvar.innerText = "Salvando…";
     const payload = {};
     
-    if(!['reinos', 'cronologia', 'relacoes', 'vida', 'segredos'].includes(tabela) && !isEdit) {
+    if(!['reinos', 'cronologia', 'relacoes', 'vida'].includes(tabela) && !isEdit) {
       payload.id_reino = currentReinoId || '';
     }
     if(tabela === 'personagens' && !isEdit && currentCasaId) {

@@ -177,19 +177,6 @@
   </div>
 </div>
 
-<dialog class="pessoa" id="dialogo-senha" aria-labelledby="t-senha">
-  <form id="form-senha">
-    <h2 id="t-senha">Editar o códice</h2>
-    <p><label for="campo-senha">Senha de edição</label></p>
-    <input id="campo-senha" type="password" autocomplete="current-password" required>
-    <p class="erro" id="erro-senha" role="alert"></p>
-    <div class="modal-actions">
-      <button type="button" class="btn vazado" onclick="$('dialogo-senha').close()">Cancelar</button>
-      <button class="btn" id="btn-senha">Entrar</button>
-    </div>
-  </form>
-</dialog>
-
 <dialog class="pessoa" id="pessoa" onclick="if(event.target===this)this.close()"><div id="pessoa-corpo"></div></dialog>
 
 <div class="lightbox-overlay" id="lightbox-overlay" onclick="fecharLightbox()">

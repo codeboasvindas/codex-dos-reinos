@@ -774,12 +774,11 @@ function toast(msg, type = 'ok') {
    API HELPERS
 ══════════════════════════════════════════════════ */
 async function apiFetch(url, opts = {}) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (opts.method && opts.method !== 'GET') headers['x-senha'] = sessionStorage.getItem('senha') || prompt('Senha de edição') || '';
-  const res = await fetch(API + url, { headers, ...opts });
+  const res = await fetch(API + url, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
   const data = await res.json();
-  if (res.status === 401) sessionStorage.removeItem('senha');
-  else if (res.ok && headers['x-senha']) sessionStorage.setItem('senha', headers['x-senha']);
   if (!res.ok) throw new Error(data.error || 'Erro desconhecido');
   return data;
 }

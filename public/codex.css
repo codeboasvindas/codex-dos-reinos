@@ -340,8 +340,5 @@ a.etiqueta:hover{text-decoration:underline}
 #mundo-corpo .grupo{margin-bottom:2.6rem}
 .tropas-cidade tfoot tr:first-child>*{border-top:2px solid var(--tinta2)}
 .tropas-cidade tfoot .total>*{font-weight:700}
-#dialogo-senha{width:min(24rem,calc(100% - 2rem))}
-#dialogo-senha input{width:100%}
-#dialogo-senha .erro{color:var(--sangue);min-height:1.6em}
 @media(max-width:900px){.teia{grid-template-columns:minmax(0,1fr)}.teia>svg{position:static}}
 @media(max-width:620px){.tempo li{grid-template-columns:minmax(0,1fr);gap:.2rem}.tempo .ano{text-align:left}}
