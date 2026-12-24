@@ -21,6 +21,7 @@
   </div>
   <button class="alternar-edicao" id="btn-edicao" aria-pressed="false" onclick="alternarEdicao()">Editar códice</button>
 </header>
+<nav class="mundo-nav" id="mundo-nav" aria-label="O continente"></nav>
 <nav class="reinos-nav" id="main-nav" aria-label="Reinos"></nav>
 
 <p id="loader" role="status">Abrindo o códice…</p>
@@ -72,6 +73,13 @@
     <button class="btn claro so-edicao" onclick="abrirModal('reinos', null)">Novo reino</button></div>
     <div class="armas-grade" id="armas-grade"></div>
   </section>
+</main>
+
+<main id="view-mundo" class="tela" hidden>
+  <div class="folha">
+    <h1 id="mundo-titulo"></h1>
+    <div id="mundo-corpo"></div>
+  </div>
 </main>
 
 <main id="view-kingdom" class="tela" hidden>
@@ -169,6 +177,19 @@
   </div>
 </div>
 
+<dialog class="pessoa" id="dialogo-senha" aria-labelledby="t-senha">
+  <form id="form-senha">
+    <h2 id="t-senha">Editar o códice</h2>
+    <p><label for="campo-senha">Senha de edição</label></p>
+    <input id="campo-senha" type="password" autocomplete="current-password" required>
+    <p class="erro" id="erro-senha" role="alert"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn vazado" onclick="$('dialogo-senha').close()">Cancelar</button>
+      <button class="btn" id="btn-senha">Entrar</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="pessoa" id="pessoa" onclick="if(event.target===this)this.close()"><div id="pessoa-corpo"></div></dialog>
 
 <div class="lightbox-overlay" id="lightbox-overlay" onclick="fecharLightbox()">
@@ -178,5 +199,7 @@
 
 <div id="toast-container" role="status" aria-live="polite"></div>
 <script src="/codex.js"></script>
+<script src="/mundo.js"></script>
+<script>init();</script>
 </body>
 </html>

@@ -35,9 +35,15 @@ function mostrarToast(msg, tipo = 'ok') {
   setTimeout(() => t.remove(), 4500);
 }
 
+// A senha vale enquanto a aba estiver aberta; quem confere é sempre o servidor
+const lerSenha = () => { try { return sessionStorage.getItem('senha') || ''; } catch { return ''; } };
+const guardarSenha = (v) => { try { v ? sessionStorage.setItem('senha', v) : sessionStorage.removeItem('senha'); } catch {} };
+
 async function apiFetch(url, opcoes = {}) {
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opcoes });
+  const senha = lerSenha();
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json', ...(senha && { 'x-senha': senha }) }, ...opcoes });
   const data = await res.json();
+  if (res.status === 401) { guardarSenha(''); alternarEdicao(false); }
   if (!res.ok) throw new Error(data.error || 'O servidor não respondeu como esperado.');
   return data;
 }
@@ -70,12 +76,22 @@ function navegar() {
   if (!db.reinos) return;
   const [s, aba = 'geral', item, sub] = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/');
   const reino = s && reinos().find((r) => slug(r.nome) === s);
+  const pagina = !reino && PAGINAS[s] ? s : null;
   document.querySelectorAll('#main-nav a').forEach((a) => {
-    const ativo = reino ? a.dataset.id == reino.id_reino : !a.dataset.id;
+    const ativo = reino ? a.dataset.id == reino.id_reino : !a.dataset.id && !pagina;
     a.toggleAttribute('aria-current', ativo);
     if (ativo) a.parentNode.scrollTo({ left: a.offsetLeft - a.parentNode.clientWidth / 2 + a.clientWidth / 2 });
   });
   if ($('pessoa').open) $('pessoa').close();
+  document.querySelectorAll('#mundo-nav a').forEach((a) => a.toggleAttribute('aria-current', a.dataset.pagina === pagina));
+  $('view-mundo').hidden = !pagina;
+  if (pagina) {
+    currentReinoId = currentCasaId = null;
+    $('view-home').hidden = $('view-kingdom').hidden = true;
+    document.documentElement.style.removeProperty('--cor');
+    abrirPagina(pagina, aba);
+    return;
+  }
   if (!reino) {
     currentReinoId = currentCasaId = null;
     $('view-kingdom').hidden = true;
@@ -334,6 +350,7 @@ function montarBusca() {
   });
   (db.geografia || []).forEach((g) => { const r = acharReino(g.id_reino); if (r) add(g.nome, `${tipoLugar(g)} de ${r.nome}`, link(r, 'geografia', 'lugar-' + g.id_geografia), 2); });
   (db.lore || []).forEach((l) => { const r = acharReino(l.id_reino); if (r) add(l.nome, `${l.categoria}, ${r.nome}`, link(r, 'enciclopedia', 'verbete-' + l.id_lore), 2); });
+  buscaMundo(add);
 }
 (function () {
   const campo = $('busca-campo'), lista = $('busca-lista');
@@ -364,12 +381,14 @@ function montarBusca() {
 
 /* ── Modo de edição ── */
 function alternarEdicao(v = !document.body.classList.contains('editando')) {
+  if (v && !lerSenha()) { $('erro-senha').innerText = ''; if (!$('dialogo-senha').open) $('dialogo-senha').showModal(); return; }
+  const antes = document.body.classList.contains('editando');
   document.body.classList.toggle('editando', v);
   $('btn-edicao').setAttribute('aria-pressed', v);
   $('btn-edicao').innerText = v ? 'Parar de editar' : 'Editar códice';
-  try { localStorage.setItem('editando', v ? '1' : ''); } catch {}
+  if (antes !== v && location.hash.startsWith('#/segredos')) v ? navegar() : (location.hash = '#/');
 }
-try { if (localStorage.getItem('editando')) alternarEdicao(true); } catch {}
+if (lerSenha()) alternarEdicao(true);
 const acoes = (tabela, id) => `<div class="acoes so-edicao"><button onclick="abrirModal('${tabela}','${esc(id)}')">Editar</button><button onclick="excluirRegistro('${tabela}','${esc(id)}')">Excluir</button></div>`;
 
 /* ── Reino ── */
@@ -456,7 +475,7 @@ function lerObs(obs) {
   const vilas = [...(resto || '').matchAll(/([^,()]+)\(([^)]*)\)/g)].map((m) => {
     const [familia, ...n] = m[2].split(';').map((x) => x.trim());
     const ler = (rotulo) => num((n.find((x) => x.includes(rotulo)) || '').replace(/\D/g, ''));
-    return { nome: m[1].replace(/^[\s.]+/, '').trim(), familia, populacao: ler('habitante'), Infantaria: ler('soldado'), Marinha: ler('marinheiro') };
+    return { nome: m[1].replace(/^[\s.]+/, '').trim(), familia, populacao: ler('habitante'), Infantaria: ler('soldado'), Marinha: ler('marinheiro'), efetivo_infantaria: num((n.find((x) => /efetivos?$/.test(x)) || '').replace(/\D/g, '')), efetivo_marinha: ler('no mar') };
   });
   return vilas.length || !resto ? { texto: texto.trim(), vilas } : { texto: String(obs), vilas: [] };
 }
@@ -473,7 +492,12 @@ function povoado(c) {
   const { texto, vilas } = lerObs(c.obs);
   const linhas = [['Habitantes', c.populacao], ['Navios de guerra', c.navios_guerra], ['Navios de patrulha', c.navios_patrulha]].filter((l) => num(l[1]));
   const ramos = ['Infantaria', 'Cavalaria', 'Marinha'].map((k) => [k, num(c['efetivo_' + k.toLowerCase()]), num(c[k])]).filter((l) => l[1] || l[2]);
-  const tropas = ramos.length ? `<table class="tropas-cidade"><thead><tr><th scope="col">Tropas</th><th scope="col">Efetivos</th><th scope="col">Convocáveis</th></tr></thead><tbody>${ramos.map((l) => `<tr><th scope="row">${l[0]}</th><td>${formatarNumero(l[1])}</td><td>${formatarNumero(l[2])}</td></tr>`).join('')}</tbody></table>` : '';
+  // Soma da cidade com as vilas ao redor
+  const naCidade = [1, 2].map((i) => ramos.reduce((s, l) => s + l[i], 0));
+  const nasVilas = [vilas.reduce((s, v) => s + v.efetivo_infantaria + v.efetivo_marinha, 0), vilas.reduce((s, v) => s + v.Infantaria + v.Marinha, 0)];
+  const linhaSoma = (rotulo, [a, b], cls = '') => `<tr${cls}><th scope="row">${rotulo}</th><td>${formatarNumero(a)}</td><td>${formatarNumero(b)}</td></tr>`;
+  const rodape = nasVilas[0] + nasVilas[1] ? `<tfoot>${linhaSoma('Só a cidade', naCidade)}${linhaSoma('Vilas ao redor', nasVilas)}${linhaSoma('Total com as vilas', [naCidade[0] + nasVilas[0], naCidade[1] + nasVilas[1]], ' class="total"')}</tfoot>` : '';
+  const tropas = ramos.length ? `<table class="tropas-cidade"><thead><tr><th scope="col">Tropas</th><th scope="col">Efetivos</th><th scope="col">Convocáveis</th></tr></thead><tbody>${ramos.map((l) => `<tr><th scope="row">${l[0]}</th><td>${formatarNumero(l[1])}</td><td>${formatarNumero(l[2])}</td></tr>`).join('')}</tbody>${rodape}</table>` : '';
   return `<article class="povoado${c.url_imagem ? '' : ' sem'}" id="cidade-${esc(c.id_cidade)}">
     ${c.url_imagem ? `<img loading="lazy" src="${esc(c.url_imagem)}" alt="Vista de ${esc(c.nome)}" onclick="abrirLightbox(this.src)">` : ''}
     <div>${casa ? brasao(casa, 'mini') : ''}<h3>${esc(c.nome)}</h3>
@@ -481,7 +505,7 @@ function povoado(c) {
     ${texto ? `<p class="obs">${esc(texto)}</p>` : ''}
     <dl class="numeros">${linhas.map((l) => `<dt>${l[0]}</dt><dd>${formatarNumero(num(l[1]))}</dd>`).join('')}</dl>
     ${tropas}
-    ${vilas.length ? `<details class="vilas"><summary>${plural(vilas.length, 'vila ao redor', 'vilas ao redor')}</summary><ul>${vilas.map((v) => `<li><div>${esc(v.nome)}<small>${esc(v.familia)}</small></div>${v.populacao ? `<span>${formatarNumero(v.populacao)} hab.<small>${plural(v.Infantaria + v.Marinha, 'convocável', 'convocáveis')}${v.Marinha ? `, ${formatarNumero(v.Marinha)} no mar` : ''}</small></span>` : ''}</li>`).join('')}</ul></details>` : ''}
+    ${vilas.length ? `<details class="vilas"><summary>${plural(vilas.length, 'vila ao redor', 'vilas ao redor')}</summary><ul>${vilas.map((v) => `<li><div>${esc(v.nome)}<small>${esc(v.familia)}</small></div>${v.populacao ? `<span>${formatarNumero(v.populacao)} hab.<small>${plural(v.Infantaria + v.Marinha, 'convocável', 'convocáveis')}${v.Marinha ? `, ${formatarNumero(v.Marinha)} no mar` : ''}</small>${v.efetivo_infantaria + v.efetivo_marinha ? `<small>${plural(v.efetivo_infantaria + v.efetivo_marinha, 'efetivo', 'efetivos')}${v.efetivo_marinha ? `, ${formatarNumero(v.efetivo_marinha)} no mar` : ''}</small>` : ''}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
     ${geo.cidades[c.nome] ? `<button class="link" onclick="atlas.verCidade('${esc(c.id_cidade)}')">Ver no mapa</button>` : ''}
     ${acoes('cidades', c.id_cidade)}</div></article>`;
 }
@@ -692,7 +716,8 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
     const idMap = {
       reinos: 'id_reino', cidades: 'id_cidade', casas: 'id_casa',
       personagens: 'id_personagem', lore: 'id_lore', conflitos: 'id_conflito',
-      exercito: 'id_exercito', registros: 'id_registro', geografia: 'id_geografia'
+      exercito: 'id_exercito', registros: 'id_registro', geografia: 'id_geografia',
+      cronologia: 'id_evento', relacoes: 'id_relacao', vida: 'id_vida', segredos: 'id_segredo'
     };
     const idField = idMap[tabela] || ('id_' + tabela.slice(0, -1));
     item = (db[tabela] || []).find(d => d[idField] == idRegistro) || {};
@@ -702,7 +727,37 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
 
   // GERAÇÃO DE FORMULÁRIO BASEADO NA TABELA
   let html = '';
+  const campoReino = (rotulo, campo, vazioTexto) => `<div class="modal-form-group"><label for="f-${campo}">${rotulo}</label><select id="f-${campo}">${vazioTexto ? `<option value="">${vazioTexto}</option>` : ''}${reinos().map((r) => `<option value="${esc(r.id_reino)}" ${item[campo] == r.id_reino ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select></div>`;
   switch(tabela) {
+    case 'cronologia':
+      html += criarCampo('Título', 'f-titulo', item.titulo);
+      html += criarCampo('Ano, só o número, para pôr em ordem (negativo antes da Queda)', 'f-ano', item.ano, 'number');
+      html += criarCampo('Data como deve aparecer', 'f-data_texto', item.data_texto);
+      html += campoReino('Reino', 'id_reino', 'Todo o continente');
+      html += criarCampo('Descrição', 'f-descricao', item.descricao, 'text', true);
+      break;
+
+    case 'relacoes':
+      html += campoReino('Primeiro reino', 'id_reino_1');
+      html += campoReino('Segundo reino', 'id_reino_2');
+      html += criarSelect('Tipo', 'f-tipo', item.tipo, Object.keys(TIPOS_RELACAO));
+      html += criarCampo('Nome', 'f-nome', item.nome);
+      html += criarCampo('Descrição', 'f-descricao', item.descricao, 'text', true);
+      break;
+
+    case 'vida':
+      html += criarCampo('Categoria (Calendário, Dinheiro, Comida, Festas, Leis...)', 'f-categoria', item.categoria);
+      html += criarCampo('Nome', 'f-nome', item.nome);
+      html += criarCampo('Descrição', 'f-descricao', item.descricao, 'text', true);
+      html += criarCampo('URL da Imagem', 'f-url_imagem', item.url_imagem);
+      break;
+
+    case 'segredos':
+      html += criarCampo('Título', 'f-titulo', item.titulo);
+      html += campoReino('Reino', 'id_reino', 'Todo o continente');
+      html += criarCampo('O segredo', 'f-descricao', item.descricao, 'text', true);
+      break;
+
     case 'reinos':
       html += criarCampo('Nome', 'f-nome', item.nome);
       html += criarCampo('Capital', 'f-capital', item.capital);
@@ -835,7 +890,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
     btnSalvar.innerText = "Salvando…";
     const payload = {};
     
-    if(tabela !== 'reinos' && !isEdit) {
+    if(!['reinos', 'cronologia', 'relacoes', 'vida', 'segredos'].includes(tabela) && !isEdit) {
       payload.id_reino = currentReinoId || '';
     }
     if(tabela === 'personagens' && !isEdit && currentCasaId) {
@@ -885,5 +940,3 @@ async function excluirRegistro(tabela, idRegistro) {
     mostrarToast(e.message, 'error');
   }
 }
-
-init();
