@@ -12,9 +12,25 @@ const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036
 const slug = (s) => semAcento(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const porNome = (a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR');
 const plural = (n, um, varios) => `${formatarNumero(n)} ${n === 1 ? um : varios}`;
-const nomeCasa = (c) => /^(casa|clã|ordem|chefia|alta) /i.test(c.nome || '') ? c.nome : 'Casa ' + c.nome;
+const nomeCasa = (c) => c.vila ? 'Família ' + c.nome : /^(casa|clã|ordem|chefia|alta) /i.test(c.nome || '') ? c.nome : 'Casa ' + c.nome;
 const artigo = (c) => /^clã /i.test(c.nome || '') ? 'o' : 'a';
 const brasao = (c, cls = '') => c.url_brasao ? `<img class="brasao-casa ${cls}" loading="lazy" src="${esc(c.url_brasao)}" alt="Brasão d${artigo(c)} ${esc(nomeCasa(c))}">` : '';
+/* Vilas: cada família de vila aponta para a cidade ao redor da qual a vila fica; a casa que governa a cidade manda nela */
+const acharCidade = (id) => id && (db.cidades || []).find((c) => c.id_cidade == id);
+const acharCasa = (id) => id && (db.casas || []).find((c) => c.id_casa == id);
+const mandante = (c) => acharCasa(c.vila ? acharCidade(c.id_cidade)?.id_casa_governante : c.id_suserano);
+const familiasDe = (casa) => (db.casas || []).filter((f) => f.vila && mandante(f) === casa).sort((a, b) => a.vila.localeCompare(b.vila, 'pt-BR'));
+const linkCasa = (c) => `<a href="${link(acharReino(c.id_reino), 'casas', c.id_casa)}" onclick="$('pessoa').close()">${esc(nomeCasa(c))}</a>`;
+const linkCidade = (c) => `<a href="${link(acharReino(c.id_reino), 'assentamentos', 'cidade-' + c.id_cidade)}" onclick="$('pessoa').close()">${esc(c.nome)}</a>`;
+const linkVila = (nome, cidade) => nome === cidade.nome ? linkCidade(cidade) : `<a href="${link(acharReino(cidade.id_reino), 'assentamentos', idVila(nome, cidade))}" onclick="$('pessoa').close()">${esc(nome)}</a>`;
+const idVila = (nome, cidade) => `vila-${cidade.id_cidade}-${slug(nome)}`;
+const botaoPessoa = (p, texto = p.nome) => `<button class="link" onclick="abrirPessoa('${esc(p.id_personagem)}')">${esc(texto)}</button>`;
+const capitaesDe = (p) => (db.personagens || []).filter((x) => x.id_comandante && x.id_comandante == p.id_personagem && !morto(x)).sort(porNome);
+const listaFamilias = (l) => l.length ? `<details class="familias"><summary>Mostrar ${plural(l.length, 'família que chefia vila', 'famílias que chefiam vilas')}</summary><ul>${l.map((f) => `<li>${linkCasa(f)}<small>${esc(f.vila)}${acharCidade(f.id_cidade) ? `, perto de ${esc(acharCidade(f.id_cidade).nome)}` : ''}</small></li>`).join('')}</ul></details>` : '';
+const listaCapitaes = (p, comId) => {
+  const l = capitaesDe(p);
+  return l.length ? `<details class="capitaes"><summary>Mostrar ${plural(l.length, 'capitão', 'capitães')}</summary><ul>${l.map((x) => { const f = acharCasa(x.id_casa), c = acharCidade(x.id_cidade); return `<li${comId ? ` id="pessoa-${esc(x.id_personagem)}"` : ''}>${botaoPessoa(x)}<small>${[x.comando && 'Comanda ' + esc(x.comando), f ? linkCasa(f) : c && 'De ' + linkVila(x.vila, c)].filter(Boolean).join('. ')}</small></li>`; }).join('')}</ul></details>` : '';
+};
 const vazio = (t) => `<p class="vazio">${t}</p>`;
 
 // Cores tiradas do escudo de cada reino. Reino novo recebe uma da reserva.
@@ -117,8 +133,10 @@ function navegar() {
     if (el) {
       const sec = el.closest('.lore-cat-section');
       if (sec) filtrarLore(sec.id.replace('lore-sec-', ''));
+      for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
       el.classList.add('achado');
       requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+      if (item.startsWith('pessoa-')) abrirPessoa(item.slice(7));
       return;
     }
   }
@@ -335,12 +353,13 @@ function montarBusca() {
     const r = acharReino(c.id_reino); if (!r) return;
     const href = link(r, 'assentamentos', 'cidade-' + c.id_cidade);
     add(c.nome, `${c.tipo || 'Assentamento'} de ${r.nome}`, href, 1);
-    lerObs(c.obs).vilas.forEach((v) => add(v.nome, `Vila perto de ${c.nome}`, href, 4));
+    lerObs(c.obs).vilas.forEach((v) => add(v.nome, `Vila perto de ${c.nome}`, link(r, 'assentamentos', idVila(v.nome, c)), 4));
   });
-  casas.forEach((c) => { const r = acharReino(c.id_reino); if (r) add(nomeCasa(c), r.nome, link(r, 'casas', c.id_casa), 2); });
+  casas.forEach((c) => { const r = acharReino(c.id_reino); if (r) add(nomeCasa(c), c.vila ? `${c.vila}, ${r.nome}` : r.nome, link(r, 'casas', c.id_casa), c.vila ? 4 : 2); });
   (db.personagens || []).forEach((p) => {
     const c = casas.get(String(p.id_casa)), r = c && acharReino(c.id_reino);
-    if (r) add(p.nome, [p.titulo, r.nome].filter(Boolean).join(', '), link(r, 'casas', c.id_casa, p.id_personagem), 3);
+    if (r) add(p.nome, [p.titulo, r.nome].filter(Boolean).join(', '), link(r, 'casas', c.id_casa, p.id_personagem), c.vila ? 5 : 3);
+    else if (!c && p.id_comandante && acharReino(p.id_reino)) add(p.nome, [p.titulo, acharReino(p.id_reino).nome].filter(Boolean).join(', '), link(acharReino(p.id_reino), 'exercito', 'pessoa-' + p.id_personagem), 5);
   });
   (db.geografia || []).forEach((g) => { const r = acharReino(g.id_reino); if (r) add(g.nome, `${tipoLugar(g)} de ${r.nome}`, link(r, 'geografia', 'lugar-' + g.id_geografia), 2); });
   (db.lore || []).forEach((l) => { const r = acharReino(l.id_reino); if (r) add(l.nome, `${l.categoria}, ${r.nome}`, link(r, 'enciclopedia', 'verbete-' + l.id_lore), 2); });
@@ -482,6 +501,7 @@ function renderizarCidades(cidades) {
 function povoado(c) {
   const casa = c.id_casa_governante && (db.casas || []).find((h) => h.id_casa == c.id_casa_governante);
   const { texto, vilas } = lerObs(c.obs);
+  const familias = new Map((db.casas || []).filter((f) => f.vila && f.id_cidade == c.id_cidade).map((f) => [f.vila, f]));
   const linhas = [['Habitantes', c.populacao], ['Navios de guerra', c.navios_guerra], ['Navios de patrulha', c.navios_patrulha]].filter((l) => num(l[1]));
   const ramos = ['Infantaria', 'Cavalaria', 'Marinha'].map((k) => [k, num(c['efetivo_' + k.toLowerCase()]), num(c[k])]).filter((l) => l[1] || l[2]);
   // Soma da cidade com as vilas ao redor
@@ -497,7 +517,7 @@ function povoado(c) {
     ${texto ? `<p class="obs">${esc(texto)}</p>` : ''}
     <dl class="numeros">${linhas.map((l) => `<dt>${l[0]}</dt><dd>${formatarNumero(num(l[1]))}</dd>`).join('')}</dl>
     ${tropas}
-    ${vilas.length ? `<details class="vilas"><summary>${plural(vilas.length, 'vila ao redor', 'vilas ao redor')}</summary><ul>${vilas.map((v) => `<li><div>${esc(v.nome)}<small>${esc(v.familia)}</small></div>${v.populacao ? `<span>${formatarNumero(v.populacao)} hab.<small>${plural(v.Infantaria + v.Marinha, 'convocável', 'convocáveis')}${v.Marinha ? `, ${formatarNumero(v.Marinha)} no mar` : ''}</small>${v.efetivo_infantaria + v.efetivo_marinha ? `<small>${plural(v.efetivo_infantaria + v.efetivo_marinha, 'efetivo', 'efetivos')}${v.efetivo_marinha ? `, ${formatarNumero(v.efetivo_marinha)} no mar` : ''}</small>` : ''}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
+    ${vilas.length ? `<details class="vilas"><summary>${plural(vilas.length, 'vila ao redor', 'vilas ao redor')}</summary><ul>${vilas.map((v) => `<li id="${idVila(v.nome, c)}"><div>${esc(v.nome)}<small>${familias.get(v.nome) ? linkCasa(familias.get(v.nome)) : esc(v.familia)}</small></div>${v.populacao ? `<span>${formatarNumero(v.populacao)} hab.<small>${plural(v.Infantaria + v.Marinha, 'convocável', 'convocáveis')}${v.Marinha ? `, ${formatarNumero(v.Marinha)} no mar` : ''}</small>${v.efetivo_infantaria + v.efetivo_marinha ? `<small>${plural(v.efetivo_infantaria + v.efetivo_marinha, 'efetivo', 'efetivos')}${v.efetivo_marinha ? `, ${formatarNumero(v.efetivo_marinha)} no mar` : ''}</small>` : ''}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
     ${geo.cidades[c.nome] ? `<button class="link" onclick="atlas.verCidade('${esc(c.id_cidade)}')">Ver no mapa</button>` : ''}
     ${acoes('cidades', c.id_cidade)}</div></article>`;
 }
@@ -512,7 +532,7 @@ function altoComando(idReino) {
     .sort((a, b) => /mor$/.test(b.patente) - /mor$/.test(a.patente) || porNome(a, b));
   const quadro = (prefixo, titulo) => {
     const x = l.filter((p) => p.patente.startsWith(prefixo));
-    return x.length ? `<div class="grupo"><h2>${titulo}</h2><ul class="comando">${x.map((p) => { const c = casas.get(String(p.id_casa)); return `<li>${c ? brasao(c, 'mini') : ''}<button class="link" onclick="abrirPessoa('${esc(p.id_personagem)}')">${esc(p.nome)}</button><small>${esc([p.patente, c && nomeCasa(c)].filter(Boolean).join(', '))}</small>${p.comando ? `<p>Comanda ${esc(p.comando)}.</p>` : ''}</li>`; }).join('')}</ul></div>` : '';
+    return x.length ? `<div class="grupo"><h2>${titulo}</h2><ul class="comando">${x.map((p) => { const c = casas.get(String(p.id_casa)); return `<li id="pessoa-${esc(p.id_personagem)}">${c ? brasao(c, 'mini') : ''}${botaoPessoa(p)}<small>${[esc(p.patente), c && linkCasa(c)].filter(Boolean).join(', ')}</small>${p.comando ? `<p>Comanda ${esc(p.comando)}.</p>` : ''}${listaCapitaes(p, true)}<div class="acoes so-edicao"><button onclick="abrirModal('personagens', null, '${esc(p.id_personagem)}')">Novo capitão</button></div></li>`; }).join('')}</ul></div>` : '';
   };
   return quadro('General', 'Generais') + quadro('Almirante', 'Almirantes');
 }
@@ -543,7 +563,7 @@ function filtrarLore(cat) {
 
 /* Casas */
 function renderizarCasas(reino) {
-  const casas = (db.casas || []).filter((c) => c.id_reino == reino.id_reino);
+  const casas = (db.casas || []).filter((c) => c.id_reino == reino.id_reino && !(c.vila && mandante(c)));
   const membros = {};
   (db.personagens || []).forEach((p) => { membros[p.id_casa] = (membros[p.id_casa] || 0) + 1; });
   const ids = new Set(casas.map((c) => String(c.id_casa))), feitas = new Set();
@@ -552,7 +572,7 @@ function renderizarCasas(reino) {
     if (feitas.has(c.id_casa)) return '';
     feitas.add(c.id_casa);
     const n = membros[c.id_casa] || 0;
-    return `<div class="casa"><a class="casa-link" href="${link(reino, 'casas', c.id_casa)}">${brasao(c)}<h3>${esc(nomeCasa(c))}</h3></a>${c.lema ? `<p class="lema">${esc(c.lema)}</p>` : ''}<p class="info">${esc([c.status, n ? plural(n, 'membro', 'membros') : 'sem membros registrados'].filter(Boolean).join(', '))}</p>${acoes('casas', c.id_casa)}${casas.filter((v) => v.id_suserano == c.id_casa).sort(ordem).map(bloco).join('')}</div>`;
+    return `<div class="casa"><a class="casa-link" href="${link(reino, 'casas', c.id_casa)}">${brasao(c)}<h3>${esc(nomeCasa(c))}</h3></a>${c.lema ? `<p class="lema">${esc(c.lema)}</p>` : ''}<p class="info">${esc([c.status, n ? plural(n, 'membro', 'membros') : 'sem membros registrados'].filter(Boolean).join(', '))}</p>${acoes('casas', c.id_casa)}${listaFamilias(familiasDe(c))}${casas.filter((v) => v.id_suserano == c.id_casa).sort(ordem).map(bloco).join('')}</div>`;
   };
   const raizes = casas.filter((c) => !c.id_suserano || !ids.has(String(c.id_suserano))).sort(ordem);
   const html = raizes.map(bloco).join('') + casas.map(bloco).join('');
@@ -569,8 +589,19 @@ function abrirArvoreCasa(idCasa) {
   $('dom-casa-nome').innerText = nomeCasa(casa);
   $('dom-casa-lema').innerText = casa.lema || '';
   $('dom-casa-brasao').innerHTML = brasao(casa, 'grande');
-  const suserana = casa.id_suserano && db.casas.find((c) => c.id_casa == casa.id_suserano);
-  $('dom-casa-status').innerText = [casa.status, suserana && `vassala d${artigo(suserana)} ` + nomeCasa(suserana)].filter(Boolean).join(', ');
+  const suserana = mandante(casa), cidadeDaVila = casa.vila && acharCidade(casa.id_cidade);
+  $('dom-casa-status').innerHTML = [esc(casa.status), suserana && `${casa.vila ? 'sob' : 'vassala d'}${casa.vila ? ' ' : ''}${artigo(suserana)} ${linkCasa(suserana)}`].filter(Boolean).join(', ');
+  const daCasa = (db.personagens || []).filter((p) => p.id_casa == casa.id_casa && !morto(p));
+  const cidades = (db.cidades || []).filter((c) => c.id_casa_governante == casa.id_casa);
+  const comandantes = daCasa.filter((p) => /^(General|Almirante)/.test(p.patente)), capitaes = daCasa.filter((p) => p.id_comandante);
+  const comandanteDe = (p) => db.personagens.find((x) => x.id_personagem == p.id_comandante);
+  $('dom-casa-lacos').innerHTML = [
+    cidadeDaVila && ['Chefia', `<li>${linkVila(casa.vila, cidadeDaVila)}<small>Vila perto de ${linkCidade(cidadeDaVila)}</small></li>`],
+    cidades.length && ['Governa', cidades.map((c) => { const n = lerObs(c.obs).vilas.length; return `<li>${linkCidade(c)}<small>${esc(c.tipo || 'Assentamento')}, ${plural(num(c.populacao), 'habitante', 'habitantes')}${n ? `, ${plural(n, 'vila ao redor', 'vilas ao redor')}` : ''}</small></li>`; }).join('')],
+    comandantes.length && ['No comando', comandantes.map((p) => `<li>${botaoPessoa(p)}<small>${esc(p.patente)}${p.comando ? `. Comanda ${esc(p.comando)}` : ''}</small>${listaCapitaes(p)}</li>`).join('')],
+    capitaes.length && ['Na tropa', capitaes.map((p) => { const g = comandanteDe(p); return `<li>${botaoPessoa(p)}<small>${esc(p.patente || 'Capitão')}${g ? `, sob ${botaoPessoa(g)}` : ''}</small></li>`; }).join('')]
+  ].filter(Boolean).map(([titulo, itens]) => `<div><h3>${titulo}</h3><ul>${itens}</ul></div>`).join('');
+  $('dom-casa-vilas').innerHTML = listaFamilias(familiasDe(casa));
   $('btn-edit-casa').onclick = () => abrirModal('casas', casa.id_casa);
 
   desenharArvore(casa);
@@ -673,14 +704,19 @@ function abrirPessoa(id) {
   const p = (db.personagens || []).find((x) => x.id_personagem == id);
   if (!p) return;
   const casa = (db.casas || []).find((c) => c.id_casa == p.id_casa);
-  const nome = (i) => i && db.personagens.find((x) => x.id_personagem == i)?.nome;
-  const conjuge = nome(p.id_conjuge) || db.personagens.find((x) => x.id_conjuge && x.id_conjuge == p.id_personagem)?.nome;
+  const achar = (i) => i && db.personagens.find((x) => x.id_personagem == i);
+  const pai = achar(p.id_pai), conjuge = achar(p.id_conjuge) || db.personagens.find((x) => x.id_conjuge && x.id_conjuge == p.id_personagem);
   const f = semAcento(p.sexo).startsWith('f');
-  const filhos = db.personagens.filter((x) => x.id_pai == p.id_personagem).map((x) => x.nome);
-  const irmaos = p.id_pai ? db.personagens.filter((x) => x.id_pai == p.id_pai && x !== p).map((x) => x.nome) : [];
-  const fatos = [p.titulo, casa && nomeCasa(casa), p.idade && p.idade + ' anos', morto(p) && p.status_vida].filter(Boolean).join(', ');
-  const lacos = [nome(p.id_pai) && `${f ? 'Filha' : 'Filho'} de ${nome(p.id_pai)}`, irmaos.length && `${f ? 'irmã' : 'irmão'} de ${irmaos.join(', ')}`, conjuge && `${f ? 'casada' : 'casado'} com ${conjuge}`, filhos.length && `${f ? 'mãe' : 'pai'} de ${filhos.join(', ')}`].filter(Boolean).join('; ');
-  $('pessoa-corpo').innerHTML = `<button class="fechar" onclick="$('pessoa').close()">Fechar</button>${p.url_imagem ? `<img src="${esc(p.url_imagem)}" alt="Retrato de ${esc(p.nome)}">` : ''}<h2>${esc(p.nome)}</h2><p>${esc(fatos)}</p>${lacos ? `<p>${esc(lacos[0].toUpperCase() + lacos.slice(1))}.</p>` : ''}${p.patente && p.comando ? `<p>${esc(p.patente)}. Comanda ${esc(p.comando)}.</p>` : ''}${p.descricao_fisica ? `<p>${esc(p.descricao_fisica)}</p>` : ''}${p.notas ? `<p>${esc(p.notas)}</p>` : ''}<div class="acoes so-edicao"><button onclick="$('pessoa').close();abrirModal('personagens','${esc(p.id_personagem)}')">Editar</button><button onclick="$('pessoa').close();excluirRegistro('personagens','${esc(p.id_personagem)}')">Excluir</button></div>`;
+  const nomes = (l) => l.map((x) => botaoPessoa(x)).join(', ');
+  const filhos = db.personagens.filter((x) => x.id_pai && (x.id_pai == p.id_personagem || (conjuge && x.id_pai == conjuge.id_personagem)));
+  const irmaos = p.id_pai ? db.personagens.filter((x) => x.id_pai == p.id_pai && x !== p) : [];
+  const fatos = [esc(p.titulo), casa && acharReino(casa.id_reino) && linkCasa(casa), p.idade && esc(p.idade) + ' anos', morto(p) && esc(p.status_vida)].filter(Boolean).join(', ');
+  const lacos = [pai && `${f ? 'filha' : 'filho'} de ${nomes([pai])}`, irmaos.length && `${f ? 'irmã' : 'irmão'} de ${nomes(irmaos)}`, conjuge && `${f ? 'casada' : 'casado'} com ${nomes([conjuge])}`, filhos.length && `${f ? 'mãe' : 'pai'} de ${nomes(filhos)}`].filter(Boolean).join('; ');
+  const general = achar(p.id_comandante), origem = p.vila && acharCidade(p.id_cidade);
+  const cidades = casa ? (db.cidades || []).filter((c) => c.id_casa_governante == casa.id_casa) : [];
+  const lugar = origem ? `Vem de ${linkVila(p.vila, origem)}${p.vila === origem.nome ? '' : `, perto de ${linkCidade(origem)}`}.` : casa?.vila && acharCidade(casa.id_cidade) ? `A família chefia ${linkVila(casa.vila, acharCidade(casa.id_cidade))}.` : cidades.length ? `A casa governa ${cidades.map(linkCidade).join(', ')}.` : '';
+  $('pessoa-corpo').innerHTML = `<button class="fechar" onclick="$('pessoa').close()">Fechar</button>${p.url_imagem ? `<img src="${esc(p.url_imagem)}" alt="Retrato de ${esc(p.nome)}">` : ''}<h2>${esc(p.nome)}</h2><p>${fatos}</p>${lacos ? `<p class="lacos">${lacos}.</p>` : ''}${lugar ? `<p>${lugar}</p>` : ''}${p.patente && p.comando ? `<p>${esc(p.patente)}. Comanda ${esc(p.comando)}${general ? `, sob ${botaoPessoa(general)}` : ''}.</p>` : ''}${listaCapitaes(p)}${p.descricao_fisica ? `<p>${esc(p.descricao_fisica)}</p>` : ''}${p.notas ? `<p>${esc(p.notas)}</p>` : ''}<div class="acoes so-edicao"><button onclick="$('pessoa').close();abrirModal('personagens','${esc(p.id_personagem)}')">Editar</button><button onclick="$('pessoa').close();excluirRegistro('personagens','${esc(p.id_personagem)}')">Excluir</button></div>`;
+  $('pessoa').scrollTop = 0;
   if (!$('pessoa').open) $('pessoa').showModal();
 }
 
@@ -748,6 +784,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
   // GERAÇÃO DE FORMULÁRIO BASEADO NA TABELA
   let html = '';
   const campoReino = (rotulo, campo, vazioTexto) => `<div class="modal-form-group"><label for="f-${campo}">${rotulo}</label><select id="f-${campo}">${vazioTexto ? `<option value="">${vazioTexto}</option>` : ''}${reinos().map((r) => `<option value="${esc(r.id_reino)}" ${item[campo] == r.id_reino ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select></div>`;
+  const selectCidade = (rotulo) => `<div class="modal-form-group"><label for="f-id_cidade">${rotulo}</label><select id="f-id_cidade"><option value="">Nenhuma</option>${(db.cidades || []).filter((c) => c.id_reino == currentReinoId || c.id_cidade == item.id_cidade).sort(porNome).map((c) => `<option value="${esc(c.id_cidade)}" ${item.id_cidade == c.id_cidade ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>`;
   switch(tabela) {
     case 'cronologia':
       html += criarCampo('Título', 'f-titulo', item.titulo);
@@ -788,7 +825,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       break;
     
     case 'cidades': {
-      const casasDoReino = (db.casas || []).filter(c => c.id_reino == currentReinoId);
+      const casasDoReino = (db.casas || []).filter(c => c.id_reino == currentReinoId && !c.vila);
       const optsCasaGov = '<option value="">— Sem casa governante —</option>' + casasDoReino.map(c =>
         `<option value="${c.id_casa}" ${item.id_casa_governante == c.id_casa ? 'selected' : ''}>${esc(c.nome)}</option>`
       ).join('');
@@ -867,7 +904,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       break;
 
     case 'casas': {
-      const outrasCasas = (db.casas || []).filter(c => c.id_reino == currentReinoId && c.id_casa != idRegistro);
+      const outrasCasas = (db.casas || []).filter(c => c.id_reino == currentReinoId && c.id_casa != idRegistro && !c.vila);
       const optsSuserana = '<option value="">— Nenhuma (Casa Principal) —</option>' + outrasCasas.map(c =>
         `<option value="${c.id_casa}" ${item.id_suserano == c.id_casa ? 'selected' : ''}>${esc(c.nome)}</option>`
       ).join('');
@@ -875,21 +912,28 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarCampo('Status (Ex: Real, Vassalo)', 'f-status', item.status);
       html += criarCampo('Lema', 'f-lema', item.lema);
       html += `<div class="modal-form-group"><label>Casa Suserana (deixe vazio se for casa principal)</label><select id="f-id_suserano">${optsSuserana}</select></div>`;
+      html += criarCampo('Vila que chefia (só para família de vila)', 'f-vila', item.vila);
+      html += selectCidade('Cidade perto da vila');
       html += criarCampo('URL do Brasão', 'f-url_brasao', item.url_brasao);
       break;
     }
 
     case 'personagens': {
-      const casaAtual = currentCasaId || item.id_casa;
-      const membros = (db.personagens || []).filter(p => p.id_personagem != idRegistro && (p.id_casa == casaAtual || p.id_personagem == item.id_pai || p.id_personagem == item.id_conjuge));
+      const casaAtual = isEdit ? item.id_casa : currentCasaId;
+      const membros = (db.personagens || []).filter(p => p.id_personagem != idRegistro && ((casaAtual && p.id_casa == casaAtual) || p.id_personagem == item.id_pai || p.id_personagem == item.id_conjuge));
       const optsSelect = (campo) => '<option value="">— Nenhum —</option>' + membros.map(p =>
         `<option value="${p.id_personagem}" ${item[campo] == p.id_personagem ? 'selected' : ''}>${esc(p.nome)}</option>`
       ).join('');
+      const chefeMilitar = item.id_comandante || (!isEdit && ramoDefault) || '';
+      const comandantes = (db.personagens || []).filter((p) => p.id_personagem == chefeMilitar || (/^(General|Almirante)/.test(p.patente) && (acharCasa(p.id_casa)?.id_reino || p.id_reino) == currentReinoId)).sort(porNome);
       html += criarSelect('Sexo', 'f-sexo', item.sexo || 'M', ['M', 'F']);
       html += criarCampo('Nome', 'f-nome', item.nome);
       html += criarCampo('Título / Posto', 'f-titulo', item.titulo);
-      html += criarSelect('Patente militar', 'f-patente', item.patente || '', ['', 'General-mor', 'General', 'Almirante-mor', 'Almirante']);
+      html += criarSelect('Patente militar', 'f-patente', item.patente || (chefeMilitar && !isEdit ? 'Capitão' : ''), ['', 'General-mor', 'General', 'Almirante-mor', 'Almirante', 'Capitão']);
       html += criarCampo('Comanda (a frota do norte, a guarda da capital...)', 'f-comando', item.comando);
+      html += `<div class="modal-form-group"><label for="f-id_comandante">Serve sob (só para capitães)</label><select id="f-id_comandante"><option value="">Ninguém</option>${comandantes.map((p) => `<option value="${esc(p.id_personagem)}" ${chefeMilitar == p.id_personagem ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></div>`;
+      html += criarCampo('Vila de onde vem', 'f-vila', item.vila);
+      html += selectCidade('Cidade perto da vila de onde vem');
       html += criarCampo('Idade', 'f-idade', item.idade, 'number');
       html += criarCampo('Status de Vida (Vivo, Viva, Falecido, Falecida)', 'f-status_vida', item.status_vida);
       html += `<div class="modal-form-group"><label>Pai / Mãe (membro desta casa)</label><select id="f-id_pai">${optsSelect('id_pai')}</select></div>`;

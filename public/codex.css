@@ -350,3 +350,19 @@ a.etiqueta:hover{text-decoration:underline}
 .comando .link{background:none;border:0;padding:0;color:var(--rio);cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;font:400 1.35rem/1.2 var(--lugar);text-align:left}
 .comando small{display:block;color:var(--tinta2);font-size:1rem}
 .comando p{margin-top:.2rem;line-height:1.45}
+
+/* Famílias das vilas, capitães e laços da casa */
+.familias,.capitaes{margin:.5rem 0;clear:none}
+.familias summary,.capitaes summary{cursor:pointer;color:var(--rio);padding:.2rem 0}
+.familias ul,.capitaes ul,#dom-casa-lacos ul{list-style:none;margin:0;padding:0}
+.familias li,.capitaes li,#dom-casa-lacos li{border-top:1px solid var(--linha);padding:.4rem 0;line-height:1.35;scroll-margin-top:5rem}
+.familias small,.capitaes small,#dom-casa-lacos small{display:block;color:var(--tinta2);font-size:1rem}
+.familias a,.capitaes a,.comando a,.vilas a,#dom-casa-lacos a,#dom-casa-status a,.pessoa a,.casa .familias a{color:var(--rio);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.capitaes button.link,.comando .capitaes .link,#dom-casa-lacos button.link,.pessoa button.link{background:none;border:0;padding:0;font:inherit;color:var(--rio);cursor:pointer;text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+#dom-casa-lacos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:1.2rem 2.4rem;margin-bottom:1.6rem}
+#dom-casa-lacos h3{font:400 1.35rem/1.2 var(--lugar);margin-bottom:.4rem}
+#dom-casa-vilas .familias{margin-top:1.6rem}
+#dom-casa-vilas ul{columns:3 14rem;column-gap:2.4rem}
+#dom-casa-vilas li{break-inside:avoid}
+.lacos::first-letter{text-transform:uppercase}
+.vilas li{scroll-margin-top:5rem}
