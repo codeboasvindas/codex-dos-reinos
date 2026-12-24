@@ -130,6 +130,7 @@ h2{font:italic clamp(1.6rem,2.6vw,2.1rem)/1.15 var(--titulo)}
 
 .censo{display:grid;grid-template-columns:auto 1fr auto;gap:1.5rem clamp(1.5rem,5vw,4.5rem);align-items:start;padding-bottom:2.4rem}
 .censo .n{font:400 clamp(2.1rem,4vw,3.1rem)/1 var(--titulo);font-variant-numeric:lining-nums}
+.tropas{display:grid;gap:1.6rem}
 .barra{display:flex;height:1.15rem;margin:.6rem 0 .5rem;gap:2px}
 .barra i{background:var(--cor)}.barra i:nth-child(2){opacity:.62}.barra i:nth-child(3){background:var(--rio)}
 .legenda{display:flex;flex-wrap:wrap;gap:.1rem 1.6rem}

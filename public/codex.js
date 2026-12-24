@@ -388,11 +388,18 @@ function carregarReino(r) {
   const soma = (k) => cidades.reduce((s, c) => s + num(c[k]), 0) + vilas.reduce((s, v) => s + (v[k] || 0), 0);
   const campo = num(r.populacao_rural), pop = soma('populacao') + campo, area = num(r.area_km2);
   const inf = soma('Infantaria'), cav = soma('Cavalaria'), mar = soma('Marinha'), mil = inf + cav + mar;
+  // Efetivos são a tropa permanente, contada à parte de quem pode ser convocado
+  const efetivos = ['infantaria', 'cavalaria', 'marinha'].map((k) => num(r['efetivo_' + k])), efe = efetivos.reduce((s, n) => s + n, 0);
+  const porCento = (n, total) => (n / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+  const tropa = (total, rotulo, ramos) => `<div><div class="n">${formatarNumero(total)}</div>${rotulo}
+      ${total ? `<div class="barra" aria-hidden="true">${ramos.map((n) => `<i style="flex:${n}"></i>`).join('')}</div>` : ''}
+      <div class="legenda">${['Infantaria', 'Cavalaria', 'Marinha'].map((nome, i) => `<span>${nome} <b>${formatarNumero(ramos[i])}</b></span>`).join('')}</div></div>`;
   $('censo').innerHTML = `
     <div><div class="n">${formatarNumero(pop)}</div>habitantes${campo ? `<br>${formatarNumero(campo)} no campo` : ''}${area ? `<br>em ${formatarNumero(area)} km²` : ''}</div>
-    <div><div class="n">${formatarNumero(mil)}</div>podem ser convocados${pop ? `, ${(mil / pop * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do reino` : ''}
-      ${mil ? `<div class="barra" aria-hidden="true"><i style="flex:${inf}"></i><i style="flex:${cav}"></i><i style="flex:${mar}"></i></div>` : ''}
-      <div class="legenda"><span>Infantaria <b>${formatarNumero(inf)}</b></span><span>Cavalaria <b>${formatarNumero(cav)}</b></span><span>Marinha <b>${formatarNumero(mar)}</b></span></div></div>
+    <div class="tropas">
+      ${efe ? tropa(efe, `efetivos, soldados de carreira${pop ? `, ${porCento(efe, pop)} do reino` : ''}`, efetivos) : '<p class="so-edicao">Efetivos ainda não registrados. Preencha em Editar reino.</p>'}
+      ${tropa(mil, `podem ser convocados${pop ? `, ${porCento(mil, pop)} do reino` : ''}`, [inf, cav, mar])}
+    </div>
     <div><div class="n">${formatarNumero(soma('navios_guerra') + soma('navios_patrulha'))}</div>navios, ${formatarNumero(soma('navios_guerra'))} de guerra e ${formatarNumero(soma('navios_patrulha'))} de patrulha</div>`;
 
   const arm = (titulo, url, desc) => (url || desc) ? `<figure class="${url ? '' : 'sem'}">${url ? `<img src="${esc(url)}" alt="${titulo}" onclick="abrirLightbox(this.src)">` : ''}<figcaption><h3>${titulo}</h3><p>${esc(desc || '')}</p></figcaption></figure>` : '';
@@ -700,6 +707,9 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarCampo('Lema', 'f-lema', item.lema);
       html += criarCampo('Área em km²', 'f-area_km2', item.area_km2, 'number');
       html += criarCampo('População do campo (fora das cidades e vilas)', 'f-populacao_rural', item.populacao_rural, 'number');
+      html += criarCampo('Efetivo de carreira: infantaria', 'f-efetivo_infantaria', item.efetivo_infantaria, 'number');
+      html += criarCampo('Efetivo de carreira: cavalaria', 'f-efetivo_cavalaria', item.efetivo_cavalaria, 'number');
+      html += criarCampo('Efetivo de carreira: marinha', 'f-efetivo_marinha', item.efetivo_marinha, 'number');
       html += criarCampo('URL do Emblema', 'f-url_emblema', item.url_emblema);
       html += criarCampo('URL Imagem da Capital', 'f-url_img_capital', item.url_img_capital);
       html += criarCampo('URL Armadura Capital', 'f-url_armadura_cap', item.url_armadura_cap);
