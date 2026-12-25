@@ -27,7 +27,7 @@ const SPREADSHEET_ID = process.env.SPREADSHEET_ID;
 // mexer manualmente no Google Sheets.
 const TABLE_SCHEMAS = {
   Reinos: ['id_reino', 'nome', 'capital', 'governo', 'lema', 'url_emblema', 'url_img_capital', 'url_armadura_cap', 'desc_armadura_cap', 'url_armadura_geral', 'desc_armadura_geral'],
-  Cidades: ['id_cidade', 'id_reino', 'nome', 'tipo', 'populacao', 'Infantaria', 'Cavalaria', 'Marinha', 'navios_guerra', 'navios_patrulha', 'obs', 'id_casa_governante', 'url_imagem', 'efetivo_infantaria', 'efetivo_cavalaria', 'efetivo_marinha'],
+  Cidades: ['id_cidade', 'id_reino', 'nome', 'tipo', 'populacao', 'Infantaria', 'Cavalaria', 'Marinha', 'navios_guerra', 'navios_patrulha', 'obs', 'id_casa_governante', 'url_imagem', 'efetivo_infantaria', 'efetivo_cavalaria', 'efetivo_marinha', 'autonomo'],
   Casas: ['id_casa', 'id_reino', 'nome', 'status', 'lema', 'id_suserano', 'vila', 'id_cidade'],
   Personagens: ['id_personagem', 'id_casa', 'sexo', 'nome', 'titulo', 'idade', 'status_vida', 'id_pai', 'id_conjuge', 'notas', 'url_imagem', 'patente', 'comando', 'id_comandante', 'vila', 'id_cidade'],
   Lore: ['id_lore', 'id_reino', 'categoria', 'nome', 'descricao', 'url_imagem'],

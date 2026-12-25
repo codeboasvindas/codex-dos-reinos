@@ -366,3 +366,5 @@ a.etiqueta:hover{text-decoration:underline}
 #dom-casa-vilas li{break-inside:avoid}
 .lacos::first-letter{text-transform:uppercase}
 .vilas li{scroll-margin-top:5rem}
+.fora-da-conta{grid-column:1/-1;flex-basis:100%;color:var(--tinta2)}
+.fora-da-conta a{color:var(--rio)}

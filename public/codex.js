@@ -403,6 +403,7 @@ try { if (localStorage.getItem('editando')) alternarEdicao(true); } catch {}
 const acoes = (tabela, id) => `<div class="acoes so-edicao"><button onclick="abrirModal('${tabela}','${esc(id)}')">Editar</button><button onclick="excluirRegistro('${tabela}','${esc(id)}')">Excluir</button></div>`;
 
 /* ── Reino ── */
+const guerreiros = (c) => num(c.Infantaria) + num(c.Cavalaria) + num(c.Marinha);
 function carregarReino(r) {
   $('dom-reino-nome').innerText = r.nome;
   $('dom-reino-lema').innerText = r.lema || '';
@@ -414,8 +415,10 @@ function carregarReino(r) {
   $('btn-ver-mapa').hidden = !geo.territorios[r.nome];
 
   const cidades = (db.cidades || []).filter((c) => c.id_reino == r.id_reino);
-  const vilas = cidades.flatMap((c) => lerObs(c.obs).vilas);
-  const soma = (k) => cidades.reduce((s, c) => s + num(c[k]), 0) + vilas.reduce((s, v) => s + (v[k] || 0), 0);
+  // Povos autônomos ficam no território, mas não entram nas contas do reino
+  const contadas = cidades.filter((c) => !c.autonomo), autonomas = cidades.filter((c) => c.autonomo);
+  const vilas = contadas.flatMap((c) => lerObs(c.obs).vilas);
+  const soma = (k) => contadas.reduce((s, c) => s + num(c[k]), 0) + vilas.reduce((s, v) => s + (v[k] || 0), 0);
   const campo = num(r.populacao_rural), pop = soma('populacao') + campo, area = num(r.area_km2);
   const inf = soma('Infantaria'), cav = soma('Cavalaria'), mar = soma('Marinha'), mil = inf + cav + mar;
   // Efetivos são a tropa permanente, contada à parte de quem pode ser convocado
@@ -430,7 +433,8 @@ function carregarReino(r) {
       ${efe ? tropa(efe, `efetivos, soldados de carreira${pop ? `, ${porCento(efe, pop)} do reino` : ''}`, efetivos) : '<p class="so-edicao">Efetivos ainda não registrados. Preencha em cada assentamento.</p>'}
       ${tropa(mil, `podem ser convocados${pop ? `, ${porCento(mil, pop)} do reino` : ''}`, [inf, cav, mar])}
     </div>
-    <div><div class="n">${formatarNumero(soma('navios_guerra') + soma('navios_patrulha'))}</div>navios, ${formatarNumero(soma('navios_guerra'))} de guerra e ${formatarNumero(soma('navios_patrulha'))} de patrulha</div>`;
+    <div><div class="n">${formatarNumero(soma('navios_guerra') + soma('navios_patrulha'))}</div>navios, ${formatarNumero(soma('navios_guerra'))} de guerra e ${formatarNumero(soma('navios_patrulha'))} de patrulha</div>
+    ${autonomas.map((c) => `<p class="fora-da-conta">Fora desta conta: <a href="${link(r, 'assentamentos', 'cidade-' + c.id_cidade)}">${esc(c.nome)}</a>, povo autônomo no território do reino, com ${plural(num(c.populacao), 'habitante', 'habitantes')} e ${plural(guerreiros(c), 'guerreiro', 'guerreiros')}.</p>`).join('')}`;
 
   const arm = (titulo, url, desc) => (url || desc) ? `<figure class="${url ? '' : 'sem'}">${url ? `<img src="${esc(url)}" alt="${titulo}" onclick="abrirLightbox(this.src)">` : ''}<figcaption><h3>${titulo}</h3><p>${esc(desc || '')}</p></figcaption></figure>` : '';
   $('armaduras').innerHTML = arm('Armadura da elite', r.url_armadura_cap, r.desc_armadura_cap) + arm('Armadura da guarda', r.url_armadura_geral, r.desc_armadura_geral);
@@ -509,11 +513,12 @@ function povoado(c) {
   const nasVilas = [vilas.reduce((s, v) => s + v.efetivo_infantaria + v.efetivo_marinha, 0), vilas.reduce((s, v) => s + v.Infantaria + v.Marinha, 0)];
   const linhaSoma = (rotulo, [a, b], cls = '') => `<tr${cls}><th scope="row">${rotulo}</th><td>${formatarNumero(a)}</td><td>${formatarNumero(b)}</td></tr>`;
   const rodape = nasVilas[0] + nasVilas[1] ? `<tfoot>${linhaSoma('Só a cidade', naCidade)}${linhaSoma('Vilas ao redor', nasVilas)}${linhaSoma('Total com as vilas', [naCidade[0] + nasVilas[0], naCidade[1] + nasVilas[1]], ' class="total"')}</tfoot>` : '';
-  const tropas = ramos.length ? `<table class="tropas-cidade"><thead><tr><th scope="col">Tropas</th><th scope="col">Efetivos</th><th scope="col">Convocáveis</th></tr></thead><tbody>${ramos.map((l) => `<tr><th scope="row">${l[0]}</th><td>${formatarNumero(l[1])}</td><td>${formatarNumero(l[2])}</td></tr>`).join('')}</tbody>${rodape}</table>` : '';
+  const tropas = ramos.length ? `<table class="tropas-cidade"><thead><tr><th scope="col">Tropas</th><th scope="col">Efetivos</th><th scope="col">${c.autonomo ? 'Guerreiros' : 'Convocáveis'}</th></tr></thead><tbody>${ramos.map((l) => `<tr><th scope="row">${l[0]}</th><td>${formatarNumero(l[1])}</td><td>${formatarNumero(l[2])}</td></tr>`).join('')}</tbody>${rodape}</table>` : '';
   return `<article class="povoado${c.url_imagem ? '' : ' sem'}" id="cidade-${esc(c.id_cidade)}">
     ${c.url_imagem ? `<img loading="lazy" src="${esc(c.url_imagem)}" alt="Vista de ${esc(c.nome)}" onclick="abrirLightbox(this.src)">` : ''}
     <div>${casa ? brasao(casa, 'mini') : ''}<h3>${esc(c.nome)}</h3>
     <p class="gov">${esc(c.tipo || 'Assentamento')}${casa ? ` sob ${artigo(casa)} <a href="${link(acharReino(casa.id_reino) || acharReino(c.id_reino), 'casas', casa.id_casa)}">${esc(nomeCasa(casa))}</a>` : ''}</p>
+    ${c.autonomo ? `<p class="obs">Povo autônomo. Fica no território de ${esc(acharReino(c.id_reino)?.nome)}, mas não entra nas contas do reino.</p>` : ''}
     ${texto ? `<p class="obs">${esc(texto)}</p>` : ''}
     <dl class="numeros">${linhas.map((l) => `<dt>${l[0]}</dt><dd>${formatarNumero(num(l[1]))}</dd>`).join('')}</dl>
     ${tropas}
@@ -540,7 +545,7 @@ function renderizarExercito(idReino) {
   const l = (db.exercito || []).filter((e) => e.id_reino == idReino);
   const ramos = [...new Set(['Infantaria', 'Cavalaria', ...l.map((e) => e.ramo).filter(Boolean)])];
   const comando = altoComando(idReino);
-  $('lista-exercito').innerHTML = comando + (l.length ? ramos.filter((r) => l.some((u) => u.ramo === r)).map((r) => `<div class="grupo"><h2>${esc(r)}</h2><div class="verbetes">${l.filter((u) => u.ramo === r).map((u) => verbete('unidade-' + esc(u.id_exercito), 'exercito', u.id_exercito, u.nome || 'Unidade sem nome', [u.comandante && 'Comando de ' + u.comandante, u.efetivo && u.efetivo + ' soldados'].filter(Boolean).join(', '), u.descricao, u.url_imagem)).join('')}</div></div>`).join('') : comando ? '' : vazio('Nenhuma unidade militar registrada.'));
+  $('lista-exercito').innerHTML = comando + (l.length ? ramos.filter((r) => l.some((u) => u.ramo === r)).map((r) => `<div class="grupo"><h2>${esc(r)}</h2><div class="verbetes">${l.filter((u) => u.ramo === r).map((u) => verbete('unidade-' + esc(u.id_exercito), 'exercito', u.id_exercito, u.nome || 'Unidade sem nome', [u.comandante && 'Comando de ' + u.comandante, u.efetivo && `${/^\d+$/.test(u.efetivo) ? formatarNumero(num(u.efetivo)) : u.efetivo} soldados`].filter(Boolean).join(', '), u.descricao, u.url_imagem)).join('')}</div></div>`).join('') : comando ? '' : vazio('Nenhuma unidade militar registrada.'));
 }
 function renderizarGeografia(idReino) {
   const ordem = Object.keys(TIPOS_LUGAR);
@@ -834,6 +839,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += `<datalist id="dl-tipo-assentamento"><option value="Capital"><option value="Cidade"><option value="Vila"><option value="Forte"><option value="Porto"><option value="Aldeia"></datalist>`;
       html += `<div class="modal-form-group"><label>Casa Governante</label><select id="f-id_casa_governante">${optsCasaGov}</select></div>`;
       html += criarCampo('URL da Imagem do Assentamento', 'f-url_imagem', item.url_imagem);
+      html += `<div class="modal-form-group"><label for="f-autonomo">Entra nas contas do reino?</label><select id="f-autonomo"><option value="">Sim</option><option value="sim" ${item.autonomo ? 'selected' : ''}>Não, é um povo autônomo</option></select></div>`;
       html += criarCampo('População Habitante', 'f-populacao', item.populacao, 'number');
       html += criarCampo('Efetivos (soldados de carreira): infantaria', 'f-efetivo_infantaria', item.efetivo_infantaria, 'number');
       html += criarCampo('Efetivos (soldados de carreira): cavalaria', 'f-efetivo_cavalaria', item.efetivo_cavalaria, 'number');
