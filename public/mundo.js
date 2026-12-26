@@ -3,9 +3,10 @@ const PAGINAS = {
   cronologia: ['Linha do tempo', renderizarCronologia],
   relacoes: ['Relações entre os reinos', renderizarRelacoes],
   fe: ['A fé no continente', renderizarFe],
-  vida: ['A vida no continente', renderizarVida]
+  vida: ['A vida no continente', renderizarVida],
+  trama: ['Trama', renderizarTrama]
 };
-const ROTULOS = { cronologia: 'Linha do tempo', relacoes: 'Relações', fe: 'Fé', vida: 'Vida diária' };
+const ROTULOS = { cronologia: 'Linha do tempo', relacoes: 'Relações', fe: 'Fé', vida: 'Vida diária', trama: 'Trama' };
 $('mundo-nav').innerHTML = Object.keys(PAGINAS).map((p) => `<a href="#/${p}" data-pagina="${p}">${ROTULOS[p]}</a>`).join('');
 
 function abrirPagina(pagina, item) {
@@ -21,6 +22,7 @@ const etiquetaReino = (id) => { const r = acharReino(id); return r ? `<a class="
 function buscaMundo(add) {
   (db.cronologia || []).forEach((e) => add(e.titulo, 'Linha do tempo', '#/cronologia/evento-' + e.id_evento, 3));
   (db.vida || []).forEach((v) => add(v.nome, v.categoria, '#/vida/vida-' + v.id_vida, 2));
+  (db.trama || []).forEach((x) => add(x.titulo, `Trama, ${x.secao}`, '#/trama/trama-' + x.id_trama, 4));
   (db.relacoes || []).forEach((r) => add(r.nome, 'Relações entre os reinos', '#/relacoes/relacao-' + r.id_relacao, 3));
 }
 
@@ -91,4 +93,22 @@ function renderizarVida() {
   const l = db.vida || [], cats = [...new Set(l.map((v) => v.categoria || 'Outros'))];
   $('mundo-corpo').innerHTML = `<p class="intro">O que vale em quase todo lugar. O que cada reino tem de seu está na enciclopédia dele.</p>${botaoNovo('vida', 'Novo verbete')}` +
     (cats.map((c) => `<section class="grupo"><h2>${esc(c)}</h2><div class="verbetes">${l.filter((v) => (v.categoria || 'Outros') === c).map((v) => verbete('vida-' + esc(v.id_vida), 'vida', v.id_vida, v.nome, '', v.descricao, v.url_imagem)).join('')}</div></section>`).join('') || vazio('Nada registrado ainda.'));
+}
+
+/* Trama: visão geral do livro. Cada item tem o resumo, as perguntas em aberto e o espaço para o autor aprofundar */
+function renderizarTrama() {
+  const l = [...(db.trama || [])].sort((a, b) => num(a.ordem) - num(b.ordem)), secoes = [...new Set(l.map((x) => x.secao || 'Outros'))];
+  const paragrafos = (t) => esc(t).replace(/\n+/g, '</p><p>');
+  const corpo = (x) => `<h3>${esc(x.titulo)}</h3>${x.lugar ? `<p class="quem">${esc(x.lugar)}</p>` : ''}<p>${paragrafos(x.descricao)}</p>
+    ${x.perguntas ? `<p class="em-aberto"><b>Em aberto:</b> ${esc(x.perguntas)}</p>` : ''}
+    ${x.notas ? `<div class="meu-texto"><b>Aprofundamento</b><p>${paragrafos(x.notas)}</p></div>` : ''}${acoes('trama', x.id_trama)}`;
+  $('mundo-corpo').innerHTML = (l.length ? `<p class="intro">O caminho da história, do começo ao fim. Para aprofundar um trecho, ative "Editar códice" e use o campo Aprofundamento.</p>
+    <nav class="trama-indice" aria-label="Partes da trama">${secoes.map((s) => `<button class="link" data-secao="${slug(s)}">${esc(s)}</button>`).join('')}</nav>` : '') + botaoNovo('trama', 'Novo trecho') +
+    (secoes.map((s) => {
+      const itens = l.filter((x) => (x.secao || 'Outros') === s), eventos = itens.some((x) => x.quando);
+      return `<section class="grupo trama" id="secao-${slug(s)}"><h2>${esc(s)}</h2>${eventos
+        ? `<ol class="tempo">${itens.map((x) => `<li id="trama-${esc(x.id_trama)}" style="--c:var(--rio)"><div class="ano">${esc(x.quando)}</div><div>${corpo(x)}</div></li>`).join('')}</ol>`
+        : `<div class="verbetes">${itens.map((x) => `<article class="verbete" id="trama-${esc(x.id_trama)}">${corpo(x)}</article>`).join('')}</div>`}</section>`;
+    }).join('') || vazio('Nenhum trecho escrito ainda.'));
+  document.querySelectorAll('.trama-indice button').forEach((b) => { b.onclick = () => $('secao-' + b.dataset.secao).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
 }

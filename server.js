@@ -37,6 +37,7 @@ const TABLE_SCHEMAS = {
   Geografia: ['id_geografia', 'id_reino', 'nome', 'descricao', 'url_imagem', 'tipo', 'mapa_x', 'mapa_y'],
   Cronologia: ['id_evento', 'id_reino', 'ano', 'data_texto', 'titulo', 'descricao'],
   Relacoes: ['id_relacao', 'id_reino_1', 'id_reino_2', 'tipo', 'nome', 'descricao'],
+  Trama: ['id_trama', 'ordem', 'secao', 'titulo', 'quando', 'lugar', 'descricao', 'perguntas', 'notas'],
   Vida: ['id_vida', 'categoria', 'nome', 'descricao', 'url_imagem'],
 };
 

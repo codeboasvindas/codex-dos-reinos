@@ -778,7 +778,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       reinos: 'id_reino', cidades: 'id_cidade', casas: 'id_casa',
       personagens: 'id_personagem', lore: 'id_lore', conflitos: 'id_conflito',
       exercito: 'id_exercito', registros: 'id_registro', geografia: 'id_geografia',
-      cronologia: 'id_evento', relacoes: 'id_relacao', vida: 'id_vida'
+      cronologia: 'id_evento', relacoes: 'id_relacao', vida: 'id_vida', trama: 'id_trama'
     };
     const idField = idMap[tabela] || ('id_' + tabela.slice(0, -1));
     item = (db[tabela] || []).find(d => d[idField] == idRegistro) || {};
@@ -805,6 +805,18 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarSelect('Tipo', 'f-tipo', item.tipo, Object.keys(TIPOS_RELACAO));
       html += criarCampo('Nome', 'f-nome', item.nome);
       html += criarCampo('Descrição', 'f-descricao', item.descricao, 'text', true);
+      break;
+
+    case 'trama':
+      html += criarCampo('Título', 'f-titulo', item.titulo);
+      html += criarCampo('Parte da trama', 'f-secao', item.secao, 'text', false, 'dl-secao-trama');
+      html += `<datalist id="dl-secao-trama">${[...new Set((db.trama || []).map((x) => x.secao))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`;
+      html += criarCampo('Aprofundamento, o seu texto', 'f-notas', item.notas, 'text', true);
+      html += criarCampo('Resumo', 'f-descricao', item.descricao, 'text', true);
+      html += criarCampo('Em aberto, o que falta decidir', 'f-perguntas', item.perguntas, 'text', true);
+      html += criarCampo('Quando acontece', 'f-quando', item.quando);
+      html += criarCampo('Onde acontece', 'f-lugar', item.lugar);
+      html += criarCampo('Posição na lista (10, 20, 30...)', 'f-ordem', item.ordem || (Math.max(0, ...(db.trama || []).map((x) => num(x.ordem))) + 10), 'number');
       break;
 
     case 'vida':
@@ -956,7 +968,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
     btnSalvar.innerText = "Salvando…";
     const payload = {};
     
-    if(!['reinos', 'cronologia', 'relacoes', 'vida'].includes(tabela) && !isEdit) {
+    if(!['reinos', 'cronologia', 'relacoes', 'vida', 'trama'].includes(tabela) && !isEdit) {
       payload.id_reino = currentReinoId || '';
     }
     if(tabela === 'personagens' && !isEdit && currentCasaId) {
