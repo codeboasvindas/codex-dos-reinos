@@ -97,6 +97,10 @@ function renderizarVida() {
 
 /* Trama: visão geral do livro, uma aba por vez. As seções vêm da planilha:
    "Parte..." vira linha do tempo, "Quem é quem" agrupa pessoas pelo campo lugar, e o resto é texto corrido */
+const guardaTrama = {
+  ler() { try { return JSON.parse(localStorage.getItem('trama-dobras')) || {}; } catch { return {}; } },
+  por(chave, aberto) { try { localStorage.setItem('trama-dobras', JSON.stringify({ ...this.ler(), [chave]: aberto })); } catch { /* sem armazenamento, só não lembra */ } }
+};
 function renderizarTrama(item) {
   const l = [...(db.trama || [])].sort((a, b) => num(a.ordem) - num(b.ordem)), secaoDe = (x) => x.secao || 'Outros';
   const secoes = [...new Set(l.map(secaoDe))], abertas = l.filter((x) => x.perguntas), DECIDIR = 'Falta decidir';
@@ -110,23 +114,37 @@ function renderizarTrama(item) {
     ${x.perguntas ? `<p class="em-aberto"><b>Falta decidir:</b> ${esc(x.perguntas)}</p>` : ''}
     ${x.notas ? `<div class="meu-texto"><b>Aprofundamento</b><p>${paragrafos(x.notas)}</p></div>` : ''}${acoes('trama', x.id_trama)}`;
   const id = (x) => `id="trama-${esc(x.id_trama)}"`;
+  // Dobras: trechos começam fechados, grupos começam abertos, e o navegador lembra o que você mudou
+  const dobras = guardaTrama.ler();
+  const dobra = (chave, padrao, cabeca, dentro, classe) => `<details class="${classe}" data-dobra="${esc(chave)}"${(dobras[chave] ?? padrao) ? ' open' : ''}><summary>${cabeca}</summary>${dentro}</details>`;
+  const grupo = (g, dentro, n) => dobra('grupo-' + slug(atual) + '-' + slug(g), true, `<h2>${esc(g)}</h2><small>${n}</small>`, dentro, 'grupo dobra-grupo');
+  const eventos = l.filter((x) => /^parte/i.test(secaoDe(x)));
+  const seguir = (x) => { const i = eventos.indexOf(x), a = eventos[i - 1], b = eventos[i + 1]; return `<p class="seguir">${a ? `<a href="#/trama/trama-${esc(a.id_trama)}">Antes: ${esc(a.titulo)}</a>` : ''}${b ? `<a href="#/trama/trama-${esc(b.id_trama)}">Depois: ${esc(b.titulo)}</a>` : ''}</p>`; };
   const itens = l.filter((x) => secaoDe(x) === atual);
   let corpo;
   if (!l.length) corpo = vazio('Nenhum trecho escrito ainda.');
   else if (atual === DECIDIR) {
     corpo = `<p class="intro">Perguntas que só você responde. Quando resolver uma, escreva no Aprofundamento do trecho e apague a pergunta.</p>` +
-      secoes.map((s) => [s, abertas.filter((x) => secaoDe(x) === s)]).filter(([, a]) => a.length).map(([s, a]) => `<section class="grupo"><h2>${esc(s)}</h2><ul class="decidir">${a.map((x) => `<li><a href="#/trama/trama-${esc(x.id_trama)}">${esc(x.titulo)}</a><span>${esc(x.perguntas)}</span></li>`).join('')}</ul></section>`).join('');
+      secoes.map((s) => [s, abertas.filter((x) => secaoDe(x) === s)]).filter(([, a]) => a.length).map(([s, a]) => grupo(s, `<ul class="decidir">${a.map((x) => `<li><a href="#/trama/trama-${esc(x.id_trama)}">${esc(x.titulo)}</a><span>${esc(x.perguntas)}</span></li>`).join('')}</ul>`, a.length)).join('');
   } else if (/^parte/i.test(atual)) {
     const resumo = l.find((x) => x.titulo === atual && secaoDe(x) !== atual);
     corpo = `<h2 class="titulo-parte">${esc(atual)}</h2>${resumo ? `<p class="intro">${esc(resumo.descricao)}</p>` : ''}
-      <ol class="tempo">${itens.map((x) => `<li ${id(x)} style="--c:var(--rio)"><div class="ano">${esc(x.quando)}</div><div><h3>${esc(x.titulo)}</h3>${x.lugar ? `<p class="quem">${esc(x.lugar)}</p>` : ''}${resto(x)}</div></li>`).join('')}</ol>`;
+      <ol class="tempo">${itens.map((x) => `<li ${id(x)} style="--c:var(--rio)"><div class="ano">${esc(x.quando)}</div><div>${dobra('trama-' + x.id_trama, false, `<h3>${esc(x.titulo)}</h3>${x.lugar ? `<small>${esc(x.lugar)}${x.notas ? ', com aprofundamento' : ''}</small>` : ''}`, resto(x) + seguir(x), 'dobra-trecho')}</div></li>`).join('')}</ol>`;
   } else if (itens.every((x) => x.lugar)) {
-    corpo = [...new Set(itens.map((x) => x.lugar))].map((g) => `<section class="grupo"><h2>${esc(g)}</h2><div class="verbetes">${itens.filter((x) => x.lugar === g).map((x) => `<article class="verbete" ${id(x)}><h3>${esc(x.titulo)}</h3>${x.quando ? `<p class="quem">${esc(x.quando)}</p>` : ''}${resto(x)}${pessoa(x.titulo) ? `<p>${botaoPessoa(pessoa(x.titulo), 'Ver a ficha no códice')}</p>` : ''}</article>`).join('')}</div></section>`).join('');
+    corpo = [...new Set(itens.map((x) => x.lugar))].map((g) => grupo(g, `<div class="verbetes">${itens.filter((x) => x.lugar === g).map((x) => `<article class="verbete" ${id(x)}><h3>${esc(x.titulo)}</h3>${x.quando ? `<p class="quem">${esc(x.quando)}</p>` : ''}${resto(x)}${pessoa(x.titulo) ? `<p>${botaoPessoa(pessoa(x.titulo), 'Ver a ficha no códice')}</p>` : ''}</article>`).join('')}</div>`, itens.filter((x) => x.lugar === g).length)).join('');
   } else {
-    corpo = `<div class="resumo-trama">${itens.map((x) => `<article ${id(x)}><h2>${secoes.includes(x.titulo) ? `<a href="${href(x.titulo)}">${esc(x.titulo)}</a>` : esc(x.titulo)}</h2>${resto(x)}</article>`).join('')}</div>`;
+    corpo = `<div class="resumo-trama">${itens.map((x) => `<article ${id(x)}><h2>${secoes.includes(x.titulo) ? `<a href="${href(x.titulo)}">${esc(x.titulo)}</a>` : esc(x.titulo)}</h2>${resto(x)}${secoes.includes(x.titulo) ? dobra('mapa-' + x.id_trama, false, `Ver os ${l.filter((y) => secaoDe(y) === x.titulo).length} trechos`, `<ol class="mapa-parte">${l.filter((y) => secaoDe(y) === x.titulo).map((y) => `<li><a href="#/trama/trama-${esc(y.id_trama)}">${esc(y.titulo)}</a></li>`).join('')}</ol>`, 'dobra-mapa') : ''}</article>`).join('')}</div>`;
   }
   const i = abas.indexOf(atual), vizinho = (s, r) => s ? `<a href="${href(s)}">${r}: ${esc(s)}</a>` : '<span></span>';
-  $('mundo-corpo').innerHTML = `<nav class="lore-tabs" aria-label="Partes da trama">${abas.map((s) => `<a class="lore-tab-btn${s === atual ? ' active' : ''}" href="${href(s)}"${s === atual ? ' aria-current="page"' : ''} title="${esc(s)}">${esc(curto(s))}${s === DECIDIR ? ` (${abertas.length})` : ''}</a>`).join('')}</nav>
-    ${botaoNovo('trama', 'Novo trecho')}<div class="trama">${corpo}</div>
+  $('mundo-corpo').innerHTML = `<nav class="lore-tabs abas-trama" aria-label="Partes da trama">${abas.map((s) => `<a class="lore-tab-btn${s === atual ? ' active' : ''}" href="${href(s)}"${s === atual ? ' aria-current="page"' : ''} title="${esc(s)}">${esc(curto(s))}${s === DECIDIR ? ` (${abertas.length})` : ''}</a>`).join('')}</nav>
+    ${botaoNovo('trama', 'Novo trecho')}${corpo.includes('data-dobra') ? '<p class="dobrar-tudo"><button class="link" data-tudo="1">Abrir tudo</button><button class="link" data-tudo="">Fechar tudo</button></p>' : ''}<div class="trama">${corpo}</div>
     ${l.length ? `<nav class="trama-passos" aria-label="Seguir a leitura">${vizinho(abas[i - 1], 'Anterior')}${vizinho(abas[i + 1], 'Próxima')}</nav>` : ''}`;
+  const todas = [...document.querySelectorAll('#mundo-corpo [data-dobra]')];
+  const alvo = pedido && document.querySelector(`#mundo-corpo [data-dobra="trama-${pedido.id_trama}"]`);
+  const dentroDe = pedido && $(item).closest('[data-dobra]');
+  [alvo, dentroDe].forEach((d) => { if (d) d.open = true; });
+  todas.forEach((d) => { d.querySelector('summary').addEventListener('click', () => guardaTrama.por(d.dataset.dobra, !d.open)); });
+  document.querySelectorAll('[data-tudo]').forEach((b) => { b.onclick = () => todas.forEach((d) => { d.open = !!b.dataset.tudo; guardaTrama.por(d.dataset.dobra, d.open); }); });
+  const abaAtual = document.querySelector('.abas-trama .active');
+  if (abaAtual) abaAtual.parentNode.scrollLeft = abaAtual.offsetLeft - abaAtual.parentNode.clientWidth / 2 + abaAtual.clientWidth / 2;
 }

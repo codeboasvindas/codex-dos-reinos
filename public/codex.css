@@ -384,3 +384,21 @@ a.lore-tab-btn{color:inherit;text-decoration:none}
 a.lore-tab-btn.active{color:#fff}
 .trama-passos{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 2rem;margin-top:2.6rem;padding-top:1rem;border-top:1px solid var(--linha)}
 @media(max-width:620px){.decidir li{grid-template-columns:minmax(0,1fr)}}
+.abas-trama{position:sticky;top:2.9rem;z-index:5;background:var(--nevoa);padding:.6rem 0;margin-bottom:1rem}
+.dobrar-tudo{display:flex;gap:1.4rem;margin-bottom:1.4rem}
+.trama summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .7rem}
+.trama summary::-webkit-details-marker{display:none}
+.trama summary::before{content:"";flex:none;width:.5rem;height:.5rem;border:solid var(--rio);border-width:0 2px 2px 0;transform:translateY(-.15rem) rotate(-45deg);transition:transform .15s}
+.trama details[open]>summary::before{transform:translateY(-.25rem) rotate(45deg)}
+.trama summary:hover h2,.trama summary:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.trama summary small{color:var(--tinta2);font-size:1rem;font-style:italic}
+.trama .dobra-grupo>summary{margin-bottom:.9rem}.trama .dobra-grupo>summary h2{margin:0}
+.trama .dobra-trecho[open]>summary{margin-bottom:.4rem}
+.trama .tempo li>div:last-child{padding-bottom:1.1rem}
+.trama .dobra-mapa{margin-top:.4rem}.trama .dobra-mapa>summary{color:var(--rio)}
+.mapa-parte{margin:.5rem 0 0;padding-left:1.8rem}.mapa-parte li{padding:.15rem 0}
+.trama .seguir{display:flex;flex-wrap:wrap;gap:.3rem 1.6rem;margin-top:.8rem}
+.trama [id^=trama-]{scroll-margin-top:7.5rem}
+@media(max-width:620px){.abas-trama{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;position:sticky}.abas-trama a{flex:none}}
+@media(prefers-reduced-motion:reduce){.trama summary::before{transition:none}}
+.dobrar-tudo .link{background:none;border:0;padding:.2rem 0;font:inherit;color:var(--rio);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
