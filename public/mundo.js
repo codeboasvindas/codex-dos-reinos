@@ -95,20 +95,38 @@ function renderizarVida() {
     (cats.map((c) => `<section class="grupo"><h2>${esc(c)}</h2><div class="verbetes">${l.filter((v) => (v.categoria || 'Outros') === c).map((v) => verbete('vida-' + esc(v.id_vida), 'vida', v.id_vida, v.nome, '', v.descricao, v.url_imagem)).join('')}</div></section>`).join('') || vazio('Nada registrado ainda.'));
 }
 
-/* Trama: visão geral do livro. Cada item tem o resumo, as perguntas em aberto e o espaço para o autor aprofundar */
-function renderizarTrama() {
-  const l = [...(db.trama || [])].sort((a, b) => num(a.ordem) - num(b.ordem)), secoes = [...new Set(l.map((x) => x.secao || 'Outros'))];
+/* Trama: visão geral do livro, uma aba por vez. As seções vêm da planilha:
+   "Parte..." vira linha do tempo, "Quem é quem" agrupa pessoas pelo campo lugar, e o resto é texto corrido */
+function renderizarTrama(item) {
+  const l = [...(db.trama || [])].sort((a, b) => num(a.ordem) - num(b.ordem)), secaoDe = (x) => x.secao || 'Outros';
+  const secoes = [...new Set(l.map(secaoDe))], abertas = l.filter((x) => x.perguntas), DECIDIR = 'Falta decidir';
+  const abas = [...secoes, ...(abertas.length ? [DECIDIR] : [])];
+  const pedido = l.find((x) => 'trama-' + x.id_trama === item);
+  const atual = pedido ? secaoDe(pedido) : abas.find((s) => slug(s) === item) || abas[0];
+  const href = (s) => '#/trama/' + slug(s), curto = (s) => s.replace(/^(Parte \d+):.*/, '$1');
   const paragrafos = (t) => esc(t).replace(/\n+/g, '</p><p>');
-  const corpo = (x) => `<h3>${esc(x.titulo)}</h3>${x.lugar ? `<p class="quem">${esc(x.lugar)}</p>` : ''}<p>${paragrafos(x.descricao)}</p>
-    ${x.perguntas ? `<p class="em-aberto"><b>Em aberto:</b> ${esc(x.perguntas)}</p>` : ''}
+  const pessoa = (nome) => (db.personagens || []).find((p) => p.nome === nome);
+  const resto = (x) => `<p>${paragrafos(x.descricao)}</p>
+    ${x.perguntas ? `<p class="em-aberto"><b>Falta decidir:</b> ${esc(x.perguntas)}</p>` : ''}
     ${x.notas ? `<div class="meu-texto"><b>Aprofundamento</b><p>${paragrafos(x.notas)}</p></div>` : ''}${acoes('trama', x.id_trama)}`;
-  $('mundo-corpo').innerHTML = (l.length ? `<p class="intro">O caminho da história, do começo ao fim. Para aprofundar um trecho, ative "Editar códice" e use o campo Aprofundamento.</p>
-    <nav class="trama-indice" aria-label="Partes da trama">${secoes.map((s) => `<button class="link" data-secao="${slug(s)}">${esc(s)}</button>`).join('')}</nav>` : '') + botaoNovo('trama', 'Novo trecho') +
-    (secoes.map((s) => {
-      const itens = l.filter((x) => (x.secao || 'Outros') === s), eventos = itens.some((x) => x.quando);
-      return `<section class="grupo trama" id="secao-${slug(s)}"><h2>${esc(s)}</h2>${eventos
-        ? `<ol class="tempo">${itens.map((x) => `<li id="trama-${esc(x.id_trama)}" style="--c:var(--rio)"><div class="ano">${esc(x.quando)}</div><div>${corpo(x)}</div></li>`).join('')}</ol>`
-        : `<div class="verbetes">${itens.map((x) => `<article class="verbete" id="trama-${esc(x.id_trama)}">${corpo(x)}</article>`).join('')}</div>`}</section>`;
-    }).join('') || vazio('Nenhum trecho escrito ainda.'));
-  document.querySelectorAll('.trama-indice button').forEach((b) => { b.onclick = () => $('secao-' + b.dataset.secao).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  const id = (x) => `id="trama-${esc(x.id_trama)}"`;
+  const itens = l.filter((x) => secaoDe(x) === atual);
+  let corpo;
+  if (!l.length) corpo = vazio('Nenhum trecho escrito ainda.');
+  else if (atual === DECIDIR) {
+    corpo = `<p class="intro">Perguntas que só você responde. Quando resolver uma, escreva no Aprofundamento do trecho e apague a pergunta.</p>` +
+      secoes.map((s) => [s, abertas.filter((x) => secaoDe(x) === s)]).filter(([, a]) => a.length).map(([s, a]) => `<section class="grupo"><h2>${esc(s)}</h2><ul class="decidir">${a.map((x) => `<li><a href="#/trama/trama-${esc(x.id_trama)}">${esc(x.titulo)}</a><span>${esc(x.perguntas)}</span></li>`).join('')}</ul></section>`).join('');
+  } else if (/^parte/i.test(atual)) {
+    const resumo = l.find((x) => x.titulo === atual && secaoDe(x) !== atual);
+    corpo = `<h2 class="titulo-parte">${esc(atual)}</h2>${resumo ? `<p class="intro">${esc(resumo.descricao)}</p>` : ''}
+      <ol class="tempo">${itens.map((x) => `<li ${id(x)} style="--c:var(--rio)"><div class="ano">${esc(x.quando)}</div><div><h3>${esc(x.titulo)}</h3>${x.lugar ? `<p class="quem">${esc(x.lugar)}</p>` : ''}${resto(x)}</div></li>`).join('')}</ol>`;
+  } else if (itens.every((x) => x.lugar)) {
+    corpo = [...new Set(itens.map((x) => x.lugar))].map((g) => `<section class="grupo"><h2>${esc(g)}</h2><div class="verbetes">${itens.filter((x) => x.lugar === g).map((x) => `<article class="verbete" ${id(x)}><h3>${esc(x.titulo)}</h3>${x.quando ? `<p class="quem">${esc(x.quando)}</p>` : ''}${resto(x)}${pessoa(x.titulo) ? `<p>${botaoPessoa(pessoa(x.titulo), 'Ver a ficha no códice')}</p>` : ''}</article>`).join('')}</div></section>`).join('');
+  } else {
+    corpo = `<div class="resumo-trama">${itens.map((x) => `<article ${id(x)}><h2>${secoes.includes(x.titulo) ? `<a href="${href(x.titulo)}">${esc(x.titulo)}</a>` : esc(x.titulo)}</h2>${resto(x)}</article>`).join('')}</div>`;
+  }
+  const i = abas.indexOf(atual), vizinho = (s, r) => s ? `<a href="${href(s)}">${r}: ${esc(s)}</a>` : '<span></span>';
+  $('mundo-corpo').innerHTML = `<nav class="lore-tabs" aria-label="Partes da trama">${abas.map((s) => `<a class="lore-tab-btn${s === atual ? ' active' : ''}" href="${href(s)}"${s === atual ? ' aria-current="page"' : ''} title="${esc(s)}">${esc(curto(s))}${s === DECIDIR ? ` (${abertas.length})` : ''}</a>`).join('')}</nav>
+    ${botaoNovo('trama', 'Novo trecho')}<div class="trama">${corpo}</div>
+    ${l.length ? `<nav class="trama-passos" aria-label="Seguir a leitura">${vizinho(abas[i - 1], 'Anterior')}${vizinho(abas[i + 1], 'Próxima')}</nav>` : ''}`;
 }

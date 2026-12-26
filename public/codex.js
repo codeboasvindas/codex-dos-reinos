@@ -616,10 +616,12 @@ function abrirArvoreCasa(idCasa) {
 function desenharArvore(casa) {
   const todos = db.personagens || [], porId = new Map(todos.map((p) => [String(p.id_personagem), p]));
   const daCasa = (p) => p.id_casa == casa.id_casa, membros = todos.filter(daCasa);
-  const pai = (p) => porId.get(String(p.id_pai || ''));
+  // id_genitor é o segundo pai ou mãe, para quem nasceu fora do casamento; nesta árvore vale o que for desta casa
+  const pais = (p) => [p.id_pai, p.id_genitor].map((i) => porId.get(String(i || ''))).filter(Boolean);
+  const pai = (p) => pais(p).find(daCasa) || pais(p)[0];
   // O casamento costuma estar anotado só em um dos dois
   const conjuge = (p) => porId.get(String(p.id_conjuge || '')) || todos.find((x) => x.id_conjuge && x.id_conjuge == p.id_personagem);
-  const filhosDe = (p) => { const c = conjuge(p); return todos.filter((x) => x.id_pai && (x.id_pai == p.id_personagem || (c && x.id_pai == c.id_personagem))).sort((x, y) => num(y.idade) - num(x.idade)); };
+  const filhosDe = (p) => { const c = conjuge(p); return todos.filter((x) => (x.id_pai && (x.id_pai == p.id_personagem || (c && x.id_pai == c.id_personagem))) || (x.id_genitor && x.id_genitor == p.id_personagem)).sort((x, y) => num(y.idade) - num(x.idade)); };
 
   // Sobe até o ancestral mais antigo; quem entrou por casamento segue a linhagem do cônjuge
   const topo = (p) => {
@@ -640,8 +642,9 @@ function desenharArvore(casa) {
   const feitos = new Set();
   const cartao = (f) => {
     feitos.add(String(f.id_personagem));
+    const outroPai = f.id_genitor && pais(f).find((x) => x !== pai(f));
     const outra = !daCasa(f) && (db.casas || []).find((c) => c.id_casa == f.id_casa);
-    return `<button class="membro${morto(f) ? ' morto' : ''}${outra ? ' de-fora' : ''}" data-pessoa="${esc(f.id_personagem)}" onclick="abrirPessoa('${esc(f.id_personagem)}')">${f.url_imagem ? `<img src="${esc(f.url_imagem)}" alt="">` : ''}<b>${esc(f.nome)}</b>${f.titulo ? `<span>${esc(f.titulo)}</span>` : ''}${morto(f) || f.idade ? `<span>${esc(morto(f) ? f.status_vida : f.idade + ' anos')}</span>` : ''}${outra ? `<span class="outra-casa">${esc(nomeCasa(outra))}</span>` : ''}</button>`;
+    return `<button class="membro${morto(f) ? ' morto' : ''}${outra ? ' de-fora' : ''}" data-pessoa="${esc(f.id_personagem)}" onclick="abrirPessoa('${esc(f.id_personagem)}')">${f.url_imagem ? `<img src="${esc(f.url_imagem)}" alt="">` : ''}<b>${esc(f.nome)}</b>${f.titulo ? `<span>${esc(f.titulo)}</span>` : ''}${outroPai ? `<span class="outra-casa">${semAcento(outroPai.sexo).startsWith('f') ? 'Mãe' : 'Pai'}: ${esc(outroPai.nome)}</span>` : ''}${morto(f) || f.idade ? `<span>${esc(morto(f) ? f.status_vida : f.idade + ' anos')}</span>` : ''}${outra ? `<span class="outra-casa">${esc(nomeCasa(outra))}</span>` : ''}</button>`;
   };
   const familia = (f) => {
     const c = conjuge(f), par = c && !feitos.has(String(c.id_personagem)) ? c : null;
@@ -710,13 +713,15 @@ function abrirPessoa(id) {
   if (!p) return;
   const casa = (db.casas || []).find((c) => c.id_casa == p.id_casa);
   const achar = (i) => i && db.personagens.find((x) => x.id_personagem == i);
-  const pai = achar(p.id_pai), conjuge = achar(p.id_conjuge) || db.personagens.find((x) => x.id_conjuge && x.id_conjuge == p.id_personagem);
+  const pais = [achar(p.id_pai), achar(p.id_genitor)].filter(Boolean), conjuge = achar(p.id_conjuge) || db.personagens.find((x) => x.id_conjuge && x.id_conjuge == p.id_personagem);
   const f = semAcento(p.sexo).startsWith('f');
   const nomes = (l) => l.map((x) => botaoPessoa(x)).join(', ');
-  const filhos = db.personagens.filter((x) => x.id_pai && (x.id_pai == p.id_personagem || (conjuge && x.id_pai == conjuge.id_personagem)));
-  const irmaos = p.id_pai ? db.personagens.filter((x) => x.id_pai == p.id_pai && x !== p) : [];
+  const filhos = db.personagens.filter((x) => (x.id_pai && (x.id_pai == p.id_personagem || (conjuge && x.id_pai == conjuge.id_personagem))) || (x.id_genitor && x.id_genitor == p.id_personagem));
+  const mesmos = (x) => pais.filter((y) => y.id_personagem == x.id_pai || y.id_personagem == x.id_genitor).length;
+  const irmaos = db.personagens.filter((x) => x !== p && mesmos(x));
+  const gemeos = irmaos.filter((x) => p.id_genitor && mesmos(x) === 2 && p.idade && x.idade == p.idade), outros = irmaos.filter((x) => !gemeos.includes(x));
   const fatos = [esc(p.titulo), casa && acharReino(casa.id_reino) && linkCasa(casa), p.idade && esc(p.idade) + ' anos', morto(p) && esc(p.status_vida)].filter(Boolean).join(', ');
-  const lacos = [pai && `${f ? 'filha' : 'filho'} de ${nomes([pai])}`, irmaos.length && `${f ? 'irmã' : 'irmão'} de ${nomes(irmaos)}`, conjuge && `${f ? 'casada' : 'casado'} com ${nomes([conjuge])}`, filhos.length && `${f ? 'mãe' : 'pai'} de ${nomes(filhos)}`].filter(Boolean).join('; ');
+  const lacos = [pais.length && `${f ? 'filha' : 'filho'} de ${pais.map((x) => botaoPessoa(x)).join(' e ')}`, gemeos.length && `${f ? 'irmã gêmea' : 'irmão gêmeo'} de ${nomes(gemeos)}`, outros.length && `${f ? 'irmã' : 'irmão'} de ${nomes(outros)}`, conjuge && `${f ? 'casada' : 'casado'} com ${nomes([conjuge])}`, filhos.length && `${f ? 'mãe' : 'pai'} de ${nomes(filhos)}`].filter(Boolean).join('; ');
   const general = achar(p.id_comandante), origem = p.vila && acharCidade(p.id_cidade);
   const cidades = casa ? (db.cidades || []).filter((c) => c.id_casa_governante == casa.id_casa) : [];
   const lugar = origem ? `Vem de ${linkVila(p.vila, origem)}${p.vila === origem.nome ? '' : `, perto de ${linkCidade(origem)}`}.` : casa?.vila && acharCidade(casa.id_cidade) ? `A família chefia ${linkVila(casa.vila, acharCidade(casa.id_cidade))}.` : cidades.length ? `A casa governa ${cidades.map(linkCidade).join(', ')}.` : '';
@@ -814,8 +819,8 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarCampo('Aprofundamento, o seu texto', 'f-notas', item.notas, 'text', true);
       html += criarCampo('Resumo', 'f-descricao', item.descricao, 'text', true);
       html += criarCampo('Em aberto, o que falta decidir', 'f-perguntas', item.perguntas, 'text', true);
-      html += criarCampo('Quando acontece', 'f-quando', item.quando);
-      html += criarCampo('Onde acontece', 'f-lugar', item.lugar);
+      html += criarCampo('Quando acontece (ou idade e ocupação, se for pessoa)', 'f-quando', item.quando);
+      html += criarCampo('Onde acontece (ou grupo, se for pessoa)', 'f-lugar', item.lugar);
       html += criarCampo('Posição na lista (10, 20, 30...)', 'f-ordem', item.ordem || (Math.max(0, ...(db.trama || []).map((x) => num(x.ordem))) + 10), 'number');
       break;
 
@@ -938,7 +943,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
 
     case 'personagens': {
       const casaAtual = isEdit ? item.id_casa : currentCasaId;
-      const membros = (db.personagens || []).filter(p => p.id_personagem != idRegistro && ((casaAtual && p.id_casa == casaAtual) || p.id_personagem == item.id_pai || p.id_personagem == item.id_conjuge));
+      const membros = (db.personagens || []).filter(p => p.id_personagem != idRegistro && ((casaAtual && p.id_casa == casaAtual) || p.id_personagem == item.id_pai || p.id_personagem == item.id_genitor || p.id_personagem == item.id_conjuge));
       const optsSelect = (campo) => '<option value="">— Nenhum —</option>' + membros.map(p =>
         `<option value="${p.id_personagem}" ${item[campo] == p.id_personagem ? 'selected' : ''}>${esc(p.nome)}</option>`
       ).join('');
@@ -955,6 +960,7 @@ function abrirModal(tabela, idRegistro, ramoDefault, escopoDefault) {
       html += criarCampo('Idade', 'f-idade', item.idade, 'number');
       html += criarCampo('Status de Vida (Vivo, Viva, Falecido, Falecida)', 'f-status_vida', item.status_vida);
       html += `<div class="modal-form-group"><label>Pai / Mãe (membro desta casa)</label><select id="f-id_pai">${optsSelect('id_pai')}</select></div>`;
+      html += `<div class="modal-form-group"><label for="f-id_genitor">O outro pai ou mãe, se os dois não são casados</label><select id="f-id_genitor"><option value="">Nenhum</option>${[...(db.personagens || [])].filter((x) => x.id_casa && x.id_personagem != idRegistro).sort(porNome).map((x) => `<option value="${esc(x.id_personagem)}" ${item.id_genitor == x.id_personagem ? 'selected' : ''}>${esc(x.nome)}${acharCasa(x.id_casa) ? `, ${esc(acharCasa(x.id_casa).nome)}` : ''}</option>`).join('')}</select></div>`;
       html += `<div class="modal-form-group"><label>Cônjuge (membro desta casa)</label><select id="f-id_conjuge">${optsSelect('id_conjuge')}</select></div>`;
       html += criarCampo('Notas de História', 'f-notas', item.notas, 'text', true);
       html += criarCampo('URL do Retrato', 'f-url_imagem', item.url_imagem);
